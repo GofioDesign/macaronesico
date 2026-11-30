@@ -52,3 +52,19 @@ descomprimirlos a disco.
   Coordenadas redondeadas al metro (enteros). Se declara el CRS con la
   clave "crs" del GeoJSON (urn:ogc:def:crs:EPSG::25830).
   El seccionado 2025 no se incluye (no se pidió).
+
+--------------------------------------------------------------------
+POBLACIÓN POR SECCIÓN Y ADQUISICIONES DE NACIONALIDAD (30-nov-2026)
+--------------------------------------------------------------------
+- ine_censo_secc_{35,38}_*.csv: tablas del Censo Anual de Población por
+  sección censal (jaxiT3 csv_bdsc), una por provincia, copiadas tal cual.
+  Periodos 2021-2026 (1 de enero; 2026 provisional por sección).
+  35: 69237 edad quinquenal, 69234 nacionalidad esp/extr, 69235 nacimiento
+  España/extranjero, 66441 nacionalidad principales países, 66440 nacimiento
+  principales países, 69236 relación nacimiento-residencia.
+  38: 69253, 69250, 69251, 66449, 66448, 69252 (mismo orden).
+  URL: https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/<id>.csv
+- ine_eaner_canarias-35-38_*.csv: Estadística de Adquisiciones de
+  Nacionalidad Española de Residentes, tablas provinciales 17557-17561
+  (2013-2025). Del CSV nacional solo la cabecera y las filas de las
+  provincias 35 y 38, con todas las columnas.
