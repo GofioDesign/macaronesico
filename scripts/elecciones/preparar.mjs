@@ -105,6 +105,49 @@ async function renta() {
   return r;
 }
 
+/**
+ * Censo Anual de Población del INE por sección (1 de enero de cada año).
+ * Devuelve Map(«sección|año» → indicadores). Si no están los archivos, null.
+ */
+async function censo() {
+  const leer = async (clave) => {
+    const d = new Map();
+    for (const f of archivos.filter((a) => a.startsWith('ine_censo_secc_') && a.includes(`_${clave}_t`))) {
+      const lineas = (await readFile(path.join(CRUDO, f), 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/).slice(1);
+      for (const l of lineas) {
+        const [, , sec, sexo, cat, anio, valor] = l.split(';');
+        const limpio = (valor ?? '').replace(/"/g, '').replace(/\./g, '');
+        if (!sec || sexo !== 'Total' || !/^\d+$/.test(limpio)) continue;
+        const k = `${sec.split(' ')[0]}|${anio}`;
+        if (!d.has(k)) d.set(k, {});
+        d.get(k)[cat] = Number(limpio);
+      }
+    }
+    return d;
+  };
+  const [edad, nac, nacim] = await Promise.all([leer('edad-quinquenal'), leer('nacionalidad'), leer('pais-nacimiento')]);
+  if (!edad.size) return null;
+  const r = new Map();
+  for (const [k, e] of edad) {
+    const n = nac.get(k);
+    const m = nacim.get(k);
+    if (!n || !m) continue;
+    const desde = (g) => (g === '100 y más años' ? 100 : Number(g.split(' ')[1]));
+    const adultos = Object.entries(e).filter(([g]) => /^(De|100)/.test(g) && desde(g) >= 20).reduce((s, [, v]) => s + v, 0);
+    r.set(k, {
+      poblacion: e['Todas las edades'],
+      adultos,
+      jovenes: (e['De 20 a 24 años'] ?? 0) + (e['De 25 a 29 años'] ?? 0),
+      espanoles: n['Española'] ?? 0,
+      extranjeros: n['Extranjera'] ?? 0,
+      // Aproximación: nacidos en el extranjero menos población extranjera
+      // (no hay cruce de nacionalidad y nacimiento por sección).
+      espanolesFuera: Math.max((m['Extranjero'] ?? 0) - (n['Extranjera'] ?? 0), 0),
+    });
+  }
+  return r;
+}
+
 async function contornos(anio) {
   const f = archivos.find((a) => a === `secciones-${anio}.geojson`);
   const opciones = 'from=EPSG:25830 EPSG:32628';
@@ -140,8 +183,8 @@ const buscarContenedora = (punto, capa) => capa.features.find((f) => dentro(punt
 
 /* ---------- Proceso ---------- */
 
-const [v23, v26, rentas, g23, g24, g26] = await Promise.all([
-  votos(2023), votos(2026), renta(), contornos(2023), contornos(2024), contornos(2026),
+const [v23, v26, rentas, pob, g23, g24, g26] = await Promise.all([
+  votos(2023), votos(2026), renta(), censo(), contornos(2023), contornos(2024), contornos(2026),
 ]);
 
 // Puntos interiores de 2026, en metros (UTM 28N) y en grados.
@@ -195,9 +238,56 @@ for (const f of g26.features) {
     [`Renta por persona ${ANIO_RENTA_ANT} (€)`]: r[IND_PERSONA]?.[ANIO_RENTA_ANT] ?? '',
     [`Renta por hogar ${ANIO_RENTA} (€)`]: r[IND_HOGAR]?.[ANIO_RENTA] ?? '',
     'Sección 2023 usada': cod23 === cod ? '' : cod23 ?? '',
+    _cod23: cod23,
     'Sección de renta usada': codR === cod ? '' : codR ?? '',
   });
 }
+/* ---------- Aumento de votos a candidaturas, 2023 → 2026 ----------
+ * Se compara sobre la geografía de 2023: los votos de 2026 se suman en la
+ * sección de 2023 a la que pertenece cada sección nueva. Las secciones del 29N
+ * sin contorno no se pueden situar dentro de su distrito; en esos distritos
+ * se compara el distrito entero y se da a cada sección el dato del distrito. */
+
+const distritosSinContorno = new Set([...v26.keys()].filter((c) => !punto.has(c)).map((c) => c.slice(0, 7)));
+const unidadDe = (f) => (distritosSinContorno.has(f.Sección.slice(0, 7)) ? `D${f.Sección.slice(0, 7)}` : f._cod23);
+const unidades = new Map();
+for (const f of filas) {
+  const u = unidadDe(f);
+  if (!unidades.has(u)) unidades.set(u, { s23: new Set(), v26: 0 });
+  const x = unidades.get(u);
+  if (f._cod23) x.s23.add(f._cod23);
+  x.v26 += v26.get(f.Sección)?.total ?? 0;
+}
+for (const c of [...v26.keys()].filter((c) => !punto.has(c))) unidades.get(`D${c.slice(0, 7)}`).v26 += v26.get(c).total;
+for (const f of filas) {
+  const x = unidades.get(unidadDe(f));
+  const t23 = [...x.s23].reduce((s, c) => s + (v23.get(c)?.total ?? 0), 0);
+  f['Aumento de votos (%)'] = t23 ? ((100 * (x.v26 - t23)) / t23).toFixed(1) : '';
+  f['Aumento calculado por'] = unidadDe(f).startsWith('D') ? 'distrito' : x.s23.size && filas.filter((g) => unidadDe(g) === unidadDe(f)).length > 1 ? 'sección de 2023' : '';
+}
+console.log(`Aumento de votos: ${filas.filter((f) => f['Aumento calculado por'] === 'distrito').length} secciones con dato de distrito, ${filas.filter((f) => f['Aumento calculado por'] === 'sección de 2023').length} agrupadas en su sección de 2023.`);
+// Población (Censo Anual del INE, 1 de enero de 2023 y de 2026)
+if (pob) {
+  const sumaPob = (cods, anio, campo) => cods.reduce((s, c) => s + (pob.get(`${c}|${anio}`)?.[campo] ?? 0), 0);
+  for (const f of filas) {
+    const p26 = pob.get(`${f.Sección}|2026`);
+    const p23 = pob.get(`${f._cod23}|2023`);
+    f['Jóvenes de 20 a 29 años 2026 (% de 20 y más)'] = p26?.adultos ? ((100 * p26.jovenes) / p26.adultos).toFixed(1) : '';
+    f['Españoles nacidos fuera 2026 (% de españoles)'] = p26?.espanoles ? ((100 * p26.espanolesFuera) / p26.espanoles).toFixed(1) : '';
+    f['Españoles nacidos fuera 2023 (% de españoles)'] = p23?.espanoles ? ((100 * p23.espanolesFuera) / p23.espanoles).toFixed(1) : '';
+    // Aumento de la población española, sobre la misma unidad que el de votos
+    const u = unidades.get(unidadDe(f));
+    const hijas = filas.filter((g) => unidadDe(g) === unidadDe(f)).map((g) => g.Sección);
+    const e23 = sumaPob([...u.s23], '2023', 'espanoles');
+    const e26 = sumaPob(hijas, '2026', 'espanoles');
+    f['Aumento de población española (%)'] = e23 && e26 ? ((100 * (e26 - e23)) / e23).toFixed(1) : '';
+  }
+  const tot = (anio, campo) => [...pob.entries()].filter(([k]) => k.endsWith(`|${anio}`)).reduce((s, [, v]) => s + v[campo], 0);
+  for (const a of ['2023', '2026'])
+    console.log(`Censo ${a}: ${tot(a, 'espanoles')} españoles, ${tot(a, 'espanolesFuera')} nacidos fuera (aprox.), ${tot(a, 'jovenes')} de 20 a 29 años de ${tot(a, 'adultos')} de 20 y más.`);
+}
+for (const f of filas) delete f._cod23;
+
 filas.sort((x, y) => ORDEN_ISLAS.indexOf(x.Isla) - ORDEN_ISLAS.indexOf(y.Isla) || x.Sección.localeCompare(y.Sección));
 
 /* ---------- Totales y comprobaciones ---------- */
@@ -249,11 +339,69 @@ for (const prov of ['Las Palmas', 'Santa Cruz de Tenerife']) {
       'Izquierda 2026 (%)': p('2026', 'Izquierda'),
       'CC 2023 (%)': p('2023', 'CC'),
       'CC 2026 (%)': p('2026', 'CC'),
+      // Media ponderada por votos de 2023 del aumento de cada sección (o de su distrito)
+      'Aumento de votos (%)': (
+        grupo.reduce((s, f) => s + f['Votos 2023'] * Number(f['Aumento de votos (%)']), 0) / grupo.reduce((s, f) => s + f['Votos 2023'], 0)
+      ).toFixed(1),
       Secciones: grupo.length,
     });
   }
 }
 console.table(quintiles);
+
+/* ---------- Resumen por tramos de aumento de votos (quintos, por provincia) ---------- */
+
+const porAumento = [];
+if (pob) {
+  const NOMBRES = ['20 % con menos aumento', 'Segundo 20 %', '20 % central', 'Cuarto 20 %', '20 % con más aumento'];
+  const media = (grupo, col, peso) => {
+    const g = grupo.filter((f) => f[col] !== '');
+    return (g.reduce((s, f) => s + Number(f[col]) * peso(f), 0) / g.reduce((s, f) => s + peso(f), 0)).toFixed(1);
+  };
+  for (const prov of ['Las Palmas', 'Santa Cruz de Tenerife']) {
+    const orden = filas
+      .filter((f) => f.Provincia === prov && f['Aumento de votos (%)'] !== '' && f['Votos 2023'] !== '' && f['Votos 2026'] !== '')
+      .sort((x, y) => x['Aumento de votos (%)'] - y['Aumento de votos (%)']);
+    for (let q = 0; q < 5; q++) {
+      const g = orden.slice(Math.floor((q * orden.length) / 5), Math.floor(((q + 1) * orden.length) / 5));
+      const v23 = (f) => f['Votos 2023'];
+      const v26 = (f) => f['Votos 2026'];
+      porAumento.push({
+        Tramo: `${prov === 'Las Palmas' ? 'Las Palmas' : 'S/C de Tenerife'}: ${NOMBRES[q]}`,
+        Provincia: prov,
+        'Aumento de votos (%)': media(g, 'Aumento de votos (%)', v23),
+        'Aumento de población española (%)': media(g, 'Aumento de población española (%)', v23),
+        'Derecha 2023 (%)': media(g, 'Derecha 2023 (%)', v23),
+        'Derecha 2026 (%)': media(g, 'Derecha 2026 (%)', v26),
+        'VOX 2026 (%)': media(g, 'VOX 2026 (%)', v26),
+        'Jóvenes de 20 a 29 años 2026 (% de 20 y más)': media(g, 'Jóvenes de 20 a 29 años 2026 (% de 20 y más)', v26),
+        'Españoles nacidos fuera 2026 (% de españoles)': media(g, 'Españoles nacidos fuera 2026 (% de españoles)', v26),
+        Secciones: g.length,
+      });
+    }
+  }
+  console.table(porAumento);
+}
+
+/* ---------- Adquisiciones de nacionalidad (INE, solo por provincia) ---------- */
+
+const adquisiciones = [];
+const fAdq = archivos.find((a) => /^ine_eaner_.*modo-adquisicion.*\.csv$/.test(a));
+if (fAdq) {
+  const vistos = new Map();
+  for (const l of (await readFile(path.join(CRUDO, fAdq), 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
+    const [sexo, modo, prov, anio, valor] = l.split(';');
+    if (sexo !== 'Total' || modo !== 'Total' || !prov) continue;
+    vistos.set(`${anio}|${prov.slice(0, 2)}`, Number((valor ?? '').replace(/\./g, '')));
+  }
+  const anios = [...new Set([...vistos.keys()].map((k) => k.split('|')[0]))].sort().slice(-5);
+  for (const a of anios) {
+    const lp = vistos.get(`${a}|35`) ?? 0;
+    const tf = vistos.get(`${a}|38`) ?? 0;
+    adquisiciones.push({ Año: a, 'Las Palmas': lp, 'Santa Cruz de Tenerife': tf, Canarias: lp + tf });
+  }
+  console.table(adquisiciones);
+}
 
 /* ---------- Escritura ---------- */
 
@@ -389,3 +537,45 @@ const geo = {
 await mkdir(GEO, { recursive: true });
 await writeFile(path.join(GEO, 'secciones-canarias-2026.json'), JSON.stringify(geo));
 console.log(`Contornos: ${(JSON.stringify(geo).length / 1024).toFixed(0)} KB`);
+
+if (porAumento.length)
+  await writeFile(
+    path.join(DATOS, 'voto-renta-canarias-aumento.yaml'),
+    `titulo: 'Aumento de votos, población y voto por secciones en Canarias (2023 y 2026)'
+descripcion: >-
+  Las secciones censales de cada provincia ordenadas por cuánto aumentaron
+  los votos a candidaturas entre el 23J de 2023 y el 29N de 2026, en cinco
+  grupos con el mismo número de secciones.
+fuente: Ministerio del Interior (resultados difundidos por RTVE) e INE (Censo Anual de Población)
+url: https://www.ine.es/jaxiT3/Tabla.htm?t=69237
+fecha: ${hoy}
+licencia: Datos de Interior, RTVE e INE; elaboración de macaronesico (CC BY 4.0)
+notas: >-
+  Medias de las secciones de cada grupo ponderadas por votos. Población a 1 de
+  enero de 2023 y de 2026 (Censo Anual de Población; 2026, provisional).
+  «Españoles nacidos fuera» es una aproximación: población nacida en el
+  extranjero menos población extranjera. ${NOTA_BLOQUES}. El 29N, escrutinio
+  provisional.
+csv: |
+${sangrar(aCSV(porAumento))}
+`,
+  );
+
+if (adquisiciones.length)
+  await writeFile(
+    path.join(DATOS, 'nacionalidad-adquisiciones-canarias.yaml'),
+    `titulo: 'Adquisiciones de nacionalidad española de residentes en Canarias'
+descripcion: >-
+  Personas residentes en cada provincia canaria que obtuvieron la nacionalidad
+  española cada año. El INE no publica este dato por municipio ni por sección.
+fuente: INE, Estadística de Adquisiciones de Nacionalidad Española de Residentes
+url: https://www.ine.es/jaxiT3/Tabla.htm?t=17558
+fecha: ${hoy}
+licencia: Datos del INE; elaboración de macaronesico (CC BY 4.0)
+notas: >-
+  Todas las vías de adquisición (residencia, opción, carta de naturaleza y
+  otras).
+csv: |
+${sangrar(aCSV(adquisiciones))}
+`,
+  );

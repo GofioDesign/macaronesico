@@ -1,0 +1,18 @@
+titulo: 'Adquisiciones de nacionalidad española de residentes en Canarias'
+descripcion: >-
+  Personas residentes en cada provincia canaria que obtuvieron la nacionalidad
+  española cada año. El INE no publica este dato por municipio ni por sección.
+fuente: INE, Estadística de Adquisiciones de Nacionalidad Española de Residentes
+url: https://www.ine.es/jaxiT3/Tabla.htm?t=17558
+fecha: 2026-11-30
+licencia: Datos del INE; elaboración de macaronesico (CC BY 4.0)
+notas: >-
+  Todas las vías de adquisición (residencia, opción, carta de naturaleza y
+  otras).
+csv: |
+  Año,Las Palmas,Santa Cruz de Tenerife,Canarias
+  2021,3164,2912,6076
+  2022,3556,2735,6291
+  2023,5512,6110,11622
+  2024,5151,5156,10307
+  2025,7206,6160,13366

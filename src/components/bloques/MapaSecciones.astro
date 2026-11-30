@@ -9,6 +9,9 @@
  * Vistas:
  *  - «2023» y «2026»: ventaja de la derecha sobre la izquierda, en puntos.
  *  - «Cambio»: cuánto subió o bajó el bloque de derecha de 2023 a 2026.
+ *  - «Más votos»: aumento de los votos a candidaturas (si existe la columna
+ *    «Aumento de votos (%)»).
+ *  - Una vista en quintos por cada columna de la propiedad «vistas».
  *  - «Renta»: renta neta media por persona del INE.
  *  - «Cambio y renta»: dispersión de las secciones (renta frente a cambio)
  *    con la media de cada quinto de secciones según su renta. Los puntos no
@@ -27,11 +30,13 @@ interface Props {
   geometria?: string;
   /** Solo para RSS y WordPress (versión portátil) */
   resumen?: string;
+  /** Vistas extra en quintos: «Botón=Columna; Botón=Columna» */
+  vistas?: string;
   titulo?: string;
   pie?: string;
 }
 
-const { datos, geometria = 'secciones-canarias-2026', titulo, pie } = Astro.props;
+const { datos, geometria = 'secciones-canarias-2026', titulo, pie, vistas = '' } = Astro.props;
 const { meta, tabla } = await cargarDatos(datos);
 
 const archivos = import.meta.glob<{ default: Geo }>('../../geo/*.json', { eager: true });
@@ -46,51 +51,135 @@ for (const c of ['Sección', 'Municipio', 'Isla', 'Cambio derecha (puntos)', col
   if (!c || !tabla.columnas.includes(c)) throw new Error(`[macaronesico] Al mapa de "${datos}" le falta la columna "${c}".`);
 }
 
-/* ---------- Escalas ---------- */
+/* ---------- Escalas y vistas del mapa ---------- */
 
 const num = (v: string | undefined) => (v === undefined || v === '' ? null : Number(v));
 const fmt = (v: number, dec = 1) => formatoNumero(v.toFixed(dec), 'es-ES');
 const euros = (v: number) => `${new Intl.NumberFormat('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions).format(v)} €`;
+const conSigno = (v: number) => `${v > 0 ? '+' : ''}${fmt(v)}`;
+/** Tramo de un valor: número de cortes que alcanza (0..cortes.length) */
+const tramo = (v: number, cortes: number[]) => cortes.filter((c) => v >= c).length;
+/** Cortes en quintos de los valores de una columna */
+const quintosDe = (col: string) => {
+  const v = tabla.filas.map((f) => num(f[col])).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  return { cortes: [0.2, 0.4, 0.6, 0.8].map((q) => v[Math.floor(q * v.length)]), min: v[0], max: v.at(-1) ?? 0 };
+};
 
-// Ventaja de la derecha (puntos): de -3 (izquierda clara) a +3 (derecha clara).
-const CORTES_VENTAJA = [-30, -15, -5, 5, 15, 30];
-const claseVentaja = (v: number) => CORTES_VENTAJA.filter((c) => v >= c).length - 3; // -3..3
-// Cambio de la derecha (puntos)
-const CORTES_CAMBIO = [0, 5, 10, 15, 20];
-const claseCambio = (v: number) => CORTES_CAMBIO.filter((c) => v >= c).length; // 0..5
-// Renta: quintos de las secciones del mapa
-const rentas = tabla.filas.map((f) => num(f[colRenta])).filter((v): v is number => v !== null).sort((a, b) => a - b);
-const CORTES_RENTA = [0.2, 0.4, 0.6, 0.8].map((q) => rentas[Math.floor(q * rentas.length)]);
-const claseRenta = (v: number) => CORTES_RENTA.filter((c) => v >= c).length + 1; // 1..5
+// Colores: solo las dos series validadas (izquierda y derecha) mezcladas con
+// un gris neutro, y la tinta del texto para las magnitudes sin polaridad.
+const mezcla = (c: string, p: number, base = 'var(--neutro)') => `color-mix(in oklab, ${c} ${p}%, ${base})`;
+const DIVERGENTE = ['var(--izq)', mezcla('var(--izq)', 65), mezcla('var(--izq)', 32), 'var(--neutro)', mezcla('var(--der)', 32), mezcla('var(--der)', 65), 'var(--der)'];
+const CAMBIO = [mezcla('var(--izq)', 45), 'var(--neutro)', mezcla('var(--der)', 25), mezcla('var(--der)', 50), mezcla('var(--der)', 75), 'var(--der)'];
+const TINTA = [10, 28, 46, 66, 88].map((p) => mezcla('var(--tinta)', p, 'var(--papel)'));
 
-const nombreVentaja = (v: number) =>
-  Math.abs(v) < 0.05 ? 'empate entre izquierda y derecha' : `${v > 0 ? 'derecha' : 'izquierda'} +${fmt(Math.abs(v))} puntos`;
+type Vista = {
+  id: string;
+  etiqueta: string;
+  valor: (f: Record<string, string>) => number | null;
+  cortes: number[];
+  colores: string[];
+  desde: string;
+  hasta: string;
+  nota: string;
+};
+const ventaja = (a: string) => (f: Record<string, string>) => {
+  const iz = num(f[`Izquierda ${a} (%)`]);
+  const de = num(f[`Derecha ${a} (%)`]);
+  return iz === null || de === null ? null : de - iz;
+};
+const qRenta = quintosDe(colRenta);
+const VISTAS_MAPA: Vista[] = [
+  ...A.map((a) => ({
+    id: `v${a}`,
+    etiqueta: a,
+    valor: ventaja(a),
+    cortes: [-30, -15, -5, 5, 15, 30],
+    colores: DIVERGENTE,
+    desde: 'Gana la izquierda',
+    hasta: 'Gana la derecha',
+    nota: 'Diferencia en puntos: más de 30, 15 a 30, 5 a 15 y menos de 5 (gris)',
+  })),
+  {
+    id: 'vc',
+    etiqueta: 'Cambio',
+    valor: (f) => num(f['Cambio derecha (puntos)']),
+    cortes: [0, 5, 10, 15, 20],
+    colores: CAMBIO,
+    desde: 'Baja',
+    hasta: 'Sube más de 20 puntos',
+    nota: 'Cambio del voto a PP, VOX y SALF entre 2023 y 2026, en tramos de 5 puntos',
+  },
+];
+if (tabla.columnas.includes('Aumento de votos (%)'))
+  VISTAS_MAPA.push({
+    id: 'va',
+    etiqueta: 'Más votos',
+    valor: (f) => num(f['Aumento de votos (%)']),
+    cortes: [10, 20, 30, 40],
+    colores: TINTA,
+    desde: 'Menos de 10 %',
+    hasta: 'Más del 40 %',
+    nota: 'Aumento de los votos a candidaturas entre 2023 y 2026, en tramos de 10 puntos (más claro: menos aumento o descenso)',
+  });
+const EXTRAS = vistas
+  .split(';')
+  .map((v) => v.split('=').map((x) => x.trim()))
+  .filter(([b, c]) => b && c);
+for (const [boton, col] of EXTRAS) {
+  if (!tabla.columnas.includes(col)) throw new Error(`[macaronesico] Al mapa de "${datos}" le falta la columna "${col}".`);
+  // Una vista en quintos de secciones, con la tinta
+  const q = quintosDe(col);
+  const unidad = col.match(/\((.*)\)$/)?.[1] ?? '';
+  const con = (v: number) => `${fmt(v)}${unidad.startsWith('%') ? ' %' : ''}`;
+  VISTAS_MAPA.push({
+    id: `ve${VISTAS_MAPA.length}`,
+    etiqueta: boton,
+    valor: (f) => num(f[col]),
+    cortes: q.cortes,
+    colores: TINTA,
+    desde: con(q.min),
+    hasta: con(q.max),
+    nota: `${col}, en cinco grupos con el mismo número de secciones`,
+  });
+}
+VISTAS_MAPA.push({
+  id: 'vr',
+  etiqueta: 'Renta',
+  valor: (f) => num(f[colRenta]),
+  cortes: qRenta.cortes,
+  colores: TINTA,
+  desde: euros(qRenta.min),
+  hasta: euros(qRenta.max),
+  nota: `Renta neta media por persona en ${anioRenta}, en cinco grupos con el mismo número de secciones`,
+});
 
 /* ---------- Secciones ---------- */
 
 const secciones = tabla.filas
   .filter((f) => geo.secciones[f['Sección']])
   .map((f) => {
-    const clases: string[] = [];
+    const clases = VISTAS_MAPA.map((v) => {
+      const x = v.valor(f);
+      return x === null ? '' : `${v.id}-${tramo(x, v.cortes)}`;
+    }).filter(Boolean);
     const lineas = [`${f['Municipio']} (${f['Isla']}) · sección ${f['Sección']}`];
-    for (const [i, a] of A.entries()) {
+    for (const a of A) {
       const iz = num(f[`Izquierda ${a} (%)`]);
       const de = num(f[`Derecha ${a} (%)`]);
       const cc = num(f[`CC ${a} (%)`]);
-      if (iz === null || de === null) {
-        clases.push(`${'ab'[i]}x`);
-        continue;
-      }
-      clases.push(`${'ab'[i]}${claseVentaja(de - iz) + 3}`);
-      lineas.push(
-        `${a}: izquierda ${fmt(iz)} %, derecha ${fmt(de)} %${cc !== null ? `, CC ${fmt(cc)} %` : ''}. Más votado: ${f[`Más votado ${a}`] || '—'}`,
-      );
+      if (iz === null || de === null) continue;
+      lineas.push(`${a}: izquierda ${fmt(iz)} %, derecha ${fmt(de)} %${cc !== null ? `, CC ${fmt(cc)} %` : ''}. Más votado: ${f[`Más votado ${a}`] || '—'}`);
     }
     const cambio = num(f['Cambio derecha (puntos)']);
-    clases.push(cambio === null ? 'cx' : `c${claseCambio(cambio)}`);
-    if (cambio !== null) lineas.push(`Derecha de 2023 a 2026: ${cambio > 0 ? '+' : ''}${fmt(cambio)} puntos`);
+    if (cambio !== null) lineas.push(`Derecha de 2023 a 2026: ${conSigno(cambio)} puntos`);
+    const aumento = num(f['Aumento de votos (%)']);
+    if (aumento !== null)
+      lineas.push(`Votos a candidaturas: ${conSigno(aumento)} %${f['Aumento calculado por'] === 'distrito' ? ' (dato del distrito)' : ''}`);
+    for (const [, col] of EXTRAS) {
+      const x = num(f[col]);
+      if (x !== null) lineas.push(`${col.replace(/ \((.*)\)$/, '')}: ${fmt(x)}${/^%/.test(col.match(/\((.*)\)$/)?.[1] ?? '') ? ' %' : ''}`);
+    }
     const renta = num(f[colRenta]);
-    clases.push(renta === null ? 'rx' : `r${claseRenta(renta)}`);
     lineas.push(renta === null ? `Renta ${anioRenta}: sin dato` : `Renta neta por persona ${anioRenta}: ${euros(renta)}`);
     return { cod: f['Sección'], d: geo.secciones[f['Sección']], clases: clases.join(' '), titulo: lineas.join('\n') };
   });
@@ -145,13 +234,7 @@ const lineas = grupos.map((nombre, k) => {
 });
 
 const id = `mapa-${meta.id}`;
-const VISTAS = [
-  ['v23', '2023'],
-  ['v26', '2026'],
-  ['vc', 'Cambio'],
-  ['vr', 'Renta'],
-  ['vd', 'Cambio y renta'],
-];
+const VISTAS = [...VISTAS_MAPA.map((v) => [v.id, v.etiqueta]), ['vd', 'Cambio y renta']];
 ---
 
 <figure class="mapa amplio" id={id}>
@@ -171,26 +254,16 @@ const VISTAS = [
   </div>
 
   <div class="leyendas">
-    <div class="leyenda l-ventaja">
-      <span class="extremo">Gana la izquierda</span>
-      <span class="escala">
-        {[0, 1, 2, 3, 4, 5, 6].map((k) => <span class={`a${k}`} />)}
-      </span>
-      <span class="extremo">Gana la derecha</span>
-      <span class="nota">Diferencia en puntos: más de 30, 15 a 30, 5 a 15 y menos de 5 (gris)</span>
-    </div>
-    <div class="leyenda l-cambio">
-      <span class="extremo">Baja</span>
-      <span class="escala">{[0, 1, 2, 3, 4, 5].map((k) => <span class={`c${k}`} />)}</span>
-      <span class="extremo">Sube más de 20 puntos</span>
-      <span class="nota">Cambio del voto a PP, VOX y SALF entre 2023 y 2026, en tramos de 5 puntos</span>
-    </div>
-    <div class="leyenda l-renta">
-      <span class="extremo">{euros(rentas[0])}</span>
-      <span class="escala">{[1, 2, 3, 4, 5].map((k) => <span class={`r${k}`} />)}</span>
-      <span class="extremo">{euros(rentas.at(-1) ?? 0)}</span>
-      <span class="nota">Renta neta media por persona en {anioRenta}, en cinco grupos con el mismo número de secciones</span>
-    </div>
+    {
+      VISTAS_MAPA.map((v) => (
+        <div class={`leyenda l-${v.id}`}>
+          <span class="extremo">{v.desde}</span>
+          <span class="escala">{v.colores.map((c) => <span style={`background:${c}`} />)}</span>
+          <span class="extremo">{v.hasta}</span>
+          <span class="nota">{v.nota}</span>
+        </div>
+      ))
+    }
     <div class="leyenda l-disp">
       <span class="punto-ley" aria-hidden="true" /> Una sección
       <span class="linea-ley" aria-hidden="true" /> Media de cada quinto de secciones, de la más pobre a la más rica{grupos.length > 1 && <>, por {grupos.length === 2 ? 'provincia' : 'grupo'} (línea continua: {grupos[0]}; discontinua: {grupos[1]})</>}
@@ -301,16 +374,7 @@ const VISTAS = [
     border-color: var(--tinta-3);
   }
 
-  /* Botón activo y foco */
-  .radio:nth-of-type(1):checked ~ .controles .b-v23,
-  .radio:nth-of-type(2):checked ~ .controles .b-v26,
-  .radio:nth-of-type(3):checked ~ .controles .b-vc,
-  .radio:nth-of-type(4):checked ~ .controles .b-vr,
-  .radio:nth-of-type(5):checked ~ .controles .b-vd {
-    background: var(--tinta);
-    color: var(--papel);
-    border-color: var(--tinta);
-  }
+  /* Foco (el botón activo se marca en el estilo generado de abajo) */
   .radio:focus-visible ~ .controles {
     outline: 2px solid var(--acento);
     outline-offset: 4px;
@@ -339,13 +403,6 @@ const VISTAS = [
     width: 1.6rem;
     height: 0.8rem;
     border-radius: 2px;
-  }
-  .radio:nth-of-type(1):checked ~ .leyendas .l-ventaja,
-  .radio:nth-of-type(2):checked ~ .leyendas .l-ventaja,
-  .radio:nth-of-type(3):checked ~ .leyendas .l-cambio,
-  .radio:nth-of-type(4):checked ~ .leyendas .l-renta,
-  .radio:nth-of-type(5):checked ~ .leyendas .l-disp {
-    display: flex;
   }
   .punto-ley,
   .linea-ley {
@@ -379,14 +436,17 @@ const VISTAS = [
   .svg-disp {
     display: none !important;
   }
-  .radio:nth-of-type(5):checked ~ .lienzo .svg-mapa {
+  .radio[data-vista='vd']:checked ~ .lienzo .svg-mapa {
     display: none;
   }
-  .radio:nth-of-type(5):checked ~ .lienzo .svg-disp {
+  .radio[data-vista='vd']:checked ~ .lienzo .svg-disp {
     display: block !important;
   }
-  .radio:nth-of-type(5):checked ~ .controles .zonas {
+  .radio[data-vista='vd']:checked ~ .controles .zonas {
     visibility: hidden;
+  }
+  .radio[data-vista='vd']:checked ~ .leyendas .l-disp {
+    display: flex;
   }
 
   path {
@@ -409,30 +469,6 @@ const VISTAS = [
       transition: none;
     }
   }
-
-  /* Ventaja derecha-izquierda (2023 y 2026) */
-  .radio:nth-of-type(1):checked ~ .lienzo .a0, .radio:nth-of-type(2):checked ~ .lienzo .b0, .leyenda .a0 { fill: var(--izq); background: var(--izq); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a1, .radio:nth-of-type(2):checked ~ .lienzo .b1, .leyenda .a1 { fill: color-mix(in oklab, var(--izq) 65%, var(--neutro)); background: color-mix(in oklab, var(--izq) 65%, var(--neutro)); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a2, .radio:nth-of-type(2):checked ~ .lienzo .b2, .leyenda .a2 { fill: color-mix(in oklab, var(--izq) 32%, var(--neutro)); background: color-mix(in oklab, var(--izq) 32%, var(--neutro)); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a3, .radio:nth-of-type(2):checked ~ .lienzo .b3, .leyenda .a3 { fill: var(--neutro); background: var(--neutro); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a4, .radio:nth-of-type(2):checked ~ .lienzo .b4, .leyenda .a4 { fill: color-mix(in oklab, var(--der) 32%, var(--neutro)); background: color-mix(in oklab, var(--der) 32%, var(--neutro)); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a5, .radio:nth-of-type(2):checked ~ .lienzo .b5, .leyenda .a5 { fill: color-mix(in oklab, var(--der) 65%, var(--neutro)); background: color-mix(in oklab, var(--der) 65%, var(--neutro)); }
-  .radio:nth-of-type(1):checked ~ .lienzo .a6, .radio:nth-of-type(2):checked ~ .lienzo .b6, .leyenda .a6 { fill: var(--der); background: var(--der); }
-
-  /* Cambio de la derecha */
-  .radio:nth-of-type(3):checked ~ .lienzo .c0, .leyenda .c0 { fill: color-mix(in oklab, var(--izq) 45%, var(--neutro)); background: color-mix(in oklab, var(--izq) 45%, var(--neutro)); }
-  .radio:nth-of-type(3):checked ~ .lienzo .c1, .leyenda .c1 { fill: var(--neutro); background: var(--neutro); }
-  .radio:nth-of-type(3):checked ~ .lienzo .c2, .leyenda .c2 { fill: color-mix(in oklab, var(--der) 25%, var(--neutro)); background: color-mix(in oklab, var(--der) 25%, var(--neutro)); }
-  .radio:nth-of-type(3):checked ~ .lienzo .c3, .leyenda .c3 { fill: color-mix(in oklab, var(--der) 50%, var(--neutro)); background: color-mix(in oklab, var(--der) 50%, var(--neutro)); }
-  .radio:nth-of-type(3):checked ~ .lienzo .c4, .leyenda .c4 { fill: color-mix(in oklab, var(--der) 75%, var(--neutro)); background: color-mix(in oklab, var(--der) 75%, var(--neutro)); }
-  .radio:nth-of-type(3):checked ~ .lienzo .c5, .leyenda .c5 { fill: var(--der); background: var(--der); }
-
-  /* Renta: una sola tinta, de clara a oscura */
-  .radio:nth-of-type(4):checked ~ .lienzo .r1, .leyenda .r1 { fill: color-mix(in oklab, var(--tinta) 10%, var(--papel)); background: color-mix(in oklab, var(--tinta) 10%, var(--papel)); }
-  .radio:nth-of-type(4):checked ~ .lienzo .r2, .leyenda .r2 { fill: color-mix(in oklab, var(--tinta) 28%, var(--papel)); background: color-mix(in oklab, var(--tinta) 28%, var(--papel)); }
-  .radio:nth-of-type(4):checked ~ .lienzo .r3, .leyenda .r3 { fill: color-mix(in oklab, var(--tinta) 46%, var(--papel)); background: color-mix(in oklab, var(--tinta) 46%, var(--papel)); }
-  .radio:nth-of-type(4):checked ~ .lienzo .r4, .leyenda .r4 { fill: color-mix(in oklab, var(--tinta) 66%, var(--papel)); background: color-mix(in oklab, var(--tinta) 66%, var(--papel)); }
-  .radio:nth-of-type(4):checked ~ .lienzo .r5, .leyenda .r5 { fill: color-mix(in oklab, var(--tinta) 88%, var(--papel)); background: color-mix(in oklab, var(--tinta) 88%, var(--papel)); }
 
   /* Dispersión */
   .svg-disp .eje {
@@ -496,6 +532,19 @@ const VISTAS = [
 <style
   is:inline
   set:html={
+    /* Vistas: botón activo, leyenda y colores de cada tramo */
+    VISTAS.map(([v]) => {
+      const sel = `#${id} .radio[data-vista="${v}"]:checked`;
+      return `${sel} ~ .controles .b-${v}{background:var(--tinta);color:var(--papel);border-color:var(--tinta)}
+${sel} ~ .leyendas .l-${v}{display:flex}`;
+    }).join('\n') +
+    '\n' +
+    VISTAS_MAPA.map((v) =>
+      v.colores
+        .map((c, k) => `#${id} .radio[data-vista="${v.id}"]:checked ~ .lienzo .${v.id}-${k}{fill:${c}}`)
+        .join('\n'),
+    ).join('\n') +
+    '\n' +
     /* Encuadres y botón de zona activo: una regla por zona */
     ZONAS.map(([z], i) => {
       // Caja de la zona en coordenadas del viewBox

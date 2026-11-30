@@ -109,6 +109,10 @@ const bloques = {
       datos: fields.relationship({ label: 'Conjunto de datos', collection: 'datos', validation: { isRequired: true } }),
       geometria: fields.text({ label: 'Contornos', description: 'Archivo de src/geo/ sin .json', defaultValue: 'secciones-canarias-2026' }),
       resumen: fields.relationship({ label: 'Tabla de resumen (RSS)', description: 'Se publica en lugar del mapa en RSS y WordPress', collection: 'datos' }),
+      vistas: fields.text({
+        label: 'Vistas extra',
+        description: 'Botón=Columna, separadas por punto y coma. Por ejemplo: Jóvenes=Jóvenes de 20 a 29 años 2026 (% de 20 y más)',
+      }),
       titulo: fields.text({ label: 'Título' }),
       pie: fields.text({ label: 'Pie', multiline: true }),
     },
