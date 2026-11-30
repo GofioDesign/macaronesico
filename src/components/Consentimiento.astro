@@ -5,6 +5,7 @@
  * Nada de Google se carga hasta que la persona pulsa «Aceptar» (modo básico
  * del Consent Mode v2, el criterio de la AEPD). La elección se guarda en
  * localStorage durante 12 meses; después se vuelve a preguntar.
+ * Admite un id de GA4 («G-…») o un contenedor de Tag Manager («GTM-…»).
  * Si `SITIO.analitica.ga4` está vacío no se pinta nada.
  */
 import { SITIO, type Idioma } from '../lib/sitio';
@@ -66,14 +67,20 @@ const textos = t(idioma);
               ad_personalization: 'denied',
               analytics_storage: 'granted',
             });
-            gtag('js', new Date());
-            gtag('config', id, {
-              allow_google_signals: false,
-              allow_ad_personalization_signals: false,
-            });
             const s = document.createElement('script');
             s.async = true;
-            s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+            if (/^GTM-/.test(id)) {
+              // Contenedor de Google Tag Manager: la etiqueta de GA4 se configura dentro de GTM.
+              window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+              s.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(id);
+            } else {
+              gtag('js', new Date());
+              gtag('config', id, {
+                allow_google_signals: false,
+                allow_ad_personalization_signals: false,
+              });
+              s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+            }
             document.head.appendChild(s);
           };
 
