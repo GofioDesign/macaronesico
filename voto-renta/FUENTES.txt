@@ -1,0 +1,54 @@
+FUENTES — archivos originales sin modificar. Descargados con curl desde un PC Windows (C:\dev). Fecha/hora en UTC (ISO 8601).
+Formato: archivo | URL | descargado
+
+# RTVE (páginas HTML y scripts de referencia; descargados 2026-11-30 ~08:43Z)
+rtve_2023_pagina.html | https://www.rtve.es/noticias/20230725/elecciones-generales-mapa-resultados-seccion-censal-2023/2452590.shtml | 2026-11-30T08:43Z
+rtve_2026_pagina.html | https://www.rtve.es/noticias/20261130/resultados-elecciones-2026-mapa-calle/17321482.shtml | 2026-11-30T08:44Z
+rtve_2023_init-mapa-municipios.js | https://js2.rtve.es/js/mapa-postelectoral/elecciones-julio2023/init-mapa-municipios.js | 2026-11-30T08:44Z
+rtve_2026_init-mapa.js | https://js.rtve.es/js/mapa-postelectoral/29-n-congreso/init-mapa.js | 2026-11-30T08:45Z
+
+# Descargas registradas automáticamente
+rtve_2023-mapa-secciones-censales.json | https://resultados-elecciones.rtve.es/datos/congreso/2023/7/mapa/2023-mapa-secciones-censales.json | 2026-11-30T08:43:02Z
+rtve_2026-mapa-secciones-censales.json | https://resultados-elecciones.rtve.es/datos/congreso/2026/11/mapa/2026-mapa-secciones-censales.json | 2026-11-30T08:43:03Z
+rtve_2023-mapa-secciones-censales-relacion-colores.json | https://resultados-elecciones.rtve.es/datos/congreso/2023/7/mapa/2023-mapa-secciones-censales-relacion-colores.json | 2026-11-30T08:43:04Z
+rtve_2026-mapa-secciones-censales-relacion-colores.json | https://resultados-elecciones.rtve.es/datos/congreso/2026/11/mapa/2026-mapa-secciones-censales-relacion-colores.json | 2026-11-30T08:43:05Z
+rtve_2023-mapa-municipios.json | https://resultados-elecciones.rtve.es/datos/congreso/2023/7/mapa/2023-mapa-municipios.json | 2026-11-30T08:43:05Z
+rtve_2026-mapa-municipios.json | https://resultados-elecciones.rtve.es/datos/congreso/2026/11/mapa/2026-mapa-municipios.json | 2026-11-30T08:43:06Z
+rtve_tilejson_secciones-censales-2023.json | https://maps.rtve.es/data/secciones-censales-2023.json | 2026-11-30T08:43:13Z
+rtve_tilejson_secciones-censales_2026.json | https://maps.rtve.es/data/secciones-censales_2026.json | 2026-11-30T08:43:13Z
+ine_adrh_35_las-palmas_renta-media_t31151.csv | https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31151.csv | 2026-11-30T08:44:48Z
+ine_adrh_38_sc-tenerife_renta-media_t31187.csv | https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31187.csv | 2026-11-30T08:44:50Z
+ine_adrh_35_las-palmas_gini-p80p20_t37710.csv | https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/37710.csv | 2026-11-30T08:46:53Z
+ine_adrh_38_sc-tenerife_gini-p80p20_t37714.csv | https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/37714.csv | 2026-11-30T08:46:55Z
+ine_seccionado_2023.zip | https://www.ine.es/prodyser/cartografia/seccionado_2023.zip | 2026-11-30T08:47:27Z
+ine_seccionado_2024.zip | https://www.ine.es/prodyser/cartografia/seccionado_2024.zip | 2026-11-30T08:47:42Z
+ine_seccionado_2025.zip | https://www.ine.es/prodyser/cartografia/seccionado_2025.zip | 2026-11-30T08:47:58Z
+ine_seccionado_2026.zip | https://www.ine.es/prodyser/cartografia/seccionado_2026.zip | 2026-11-30T08:48:15Z
+
+# Notas
+- No hay iframe: el mapa se monta con OpenLayers desde los .js anteriores.
+- Geometría RTVE: sólo teselas vectoriales (.pbf, tippecanoe) en https://maps.rtve.es/data/secciones-censales-2023/{z}/{x}/{y}.pbf y https://maps.rtve.es/data/secciones-censales_2026/{z}/{x}/{y}.pbf; no hay TopoJSON/GeoJSON único. Se guarda su TileJSON (rtve_tilejson_*.json). Usar los contornos INE (ine_seccionado_*.zip) para la geometría.
+- Votos RTVE: JSON de toda España, mapa.zonas[] con cod = código de sección de 10 dígitos (PPMMMDDSSS) y lp[] = {s: siglas, i: id, v: votos, p: %}.
+- INE ADRH: tablas jaxiT3 31151 (Las Palmas) y 31187 (S/C Tenerife) renta media y mediana; 37710 y 37714 Gini y P80/P20. 2015-2024. CSV separador ; (csv_bdsc). Decimales con punto en renta (miles) y coma en Gini, tal cual INE.
+- INE contornos: shapefile ETRS89 UTM H30 de toda España (Canarias incluida en el mismo archivo). También se bajó 2025.
+
+--------------------------------------------------------------------
+FILTRADO A CANARIAS (rama crudos/voto-renta, 30-nov-2026)
+--------------------------------------------------------------------
+Script en Python 3.12 + pyshp 3 (sin GDAL), leyendo los originales sin
+descomprimirlos a disco.
+
+- rtve-2023-canarias.json / rtve-2026-canarias.json: proceden de
+  rtve_{año}-mapa-secciones-censales.json. Se conserva todo el JSON y en
+  mapa.zonas solo quedan las zonas cuyo "cod" empieza por 35 o 38
+  (2023: 36460 -> 1396 zonas; 2026: 36761 -> 1436 zonas). Ese JSON solo
+  tiene la clave "mapa" en el nivel superior. Se guarda sin espacios.
+- CSV del INE (31151, 31187, 37710, 37714): copiados tal cual.
+- secciones-{2023,2024,2026}.geojson: del .shp de cada
+  ine_seccionado_{año}.zip, solo los registros con CPRO 35 o 38, con
+  todos los atributos del .dbf (codificación UTF-8 según el .CPG). La
+  geometría se mantiene en el sistema original, ETRS89 / UTM huso 30N
+  (EPSG:25830, según el .prj), por eso las X de Canarias son negativas.
+  Coordenadas redondeadas al metro (enteros). Se declara el CRS con la
+  clave "crs" del GeoJSON (urn:ogc:def:crs:EPSG::25830).
+  El seccionado 2025 no se incluye (no se pidió).
