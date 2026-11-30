@@ -239,3 +239,114 @@ p {
   margin-left: 50%;
   transform: translateX(-50%);
 }
+
+/* Tablas: filtro (lo añade src/scripts/tablas.ts) y tablas de Markdown del texto. */
+.filtro-tabla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.6rem;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--tinta-2);
+}
+.filtro-tabla input {
+  flex: 1 1 12rem;
+  max-width: 22rem;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 1px solid var(--tinta-3);
+  border-radius: var(--radio);
+}
+.filtro-tabla input:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+.filtro-tabla output {
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+.sin-resultados td {
+  padding: 0.75rem;
+  color: var(--tinta-3);
+  font-style: italic;
+}
+
+.prosa > table,
+.tabla-md {
+  margin-block: 2rem;
+  font-family: var(--sans);
+}
+.tabla-md .desplazable {
+  overflow-x: auto;
+  border-top: 2px solid var(--tinta);
+}
+.prosa > table,
+.tabla-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.prosa > table th,
+.prosa > table td,
+.tabla-md th,
+.tabla-md td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--linea);
+  text-align: left;
+  vertical-align: top;
+}
+.prosa > table thead th,
+.tabla-md thead th {
+  font-weight: 600;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--tinta-3);
+}
+.tabla-md .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.tabla-md table.ordenable thead th {
+  padding: 0;
+}
+.tabla-md thead button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.3rem;
+  align-items: flex-end;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font-weight: 600;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.tabla-md th.num button {
+  justify-content: flex-end;
+  text-align: right;
+}
+.tabla-md thead button:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+.tabla-md .flecha::after {
+  content: '↕';
+  opacity: 0.35;
+  font-size: 0.8em;
+}
+.tabla-md [aria-sort='ascending'] .flecha::after {
+  content: '↑';
+  opacity: 1;
+}
+.tabla-md [aria-sort='descending'] .flecha::after {
+  content: '↓';
+  opacity: 1;
+}
+.tabla-md tbody tr:hover {
+  background: var(--papel-2);
+}

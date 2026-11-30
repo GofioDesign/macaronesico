@@ -75,35 +75,8 @@ const conSigno = (c: string) => /brecha|diferencia|variaci/i.test(c);
 </figure>
 
 <script>
-  function ordenar(tabla: HTMLTableElement, indice: number, numerica: boolean, asc: boolean) {
-    const cuerpo = tabla.tBodies[0];
-    const filas = Array.from(cuerpo.rows);
-    const valor = (f: HTMLTableRowElement) => f.cells[indice]?.dataset.v ?? '';
-    filas.sort((a, b) => {
-      const x = valor(a);
-      const y = valor(b);
-      const r = numerica ? Number(x) - Number(y) : x.localeCompare(y, 'es');
-      return asc ? r : -r;
-    });
-    cuerpo.append(...filas);
-  }
-
-  document.querySelectorAll<HTMLElement>('[data-tabla-ordenable]').forEach((figura) => {
-    const tabla = figura.querySelector('table');
-    if (!tabla) return;
-    const cabeceras = Array.from(tabla.tHead?.rows[0].cells ?? []);
-    cabeceras.forEach((th, i) => {
-      const boton = th.querySelector('button');
-      boton?.addEventListener('click', () => {
-        const numerica = boton.dataset.tipo === 'num';
-        const actual = th.getAttribute('aria-sort');
-        const asc = actual ? actual === 'descending' : !numerica;
-        cabeceras.forEach((x) => x.removeAttribute('aria-sort'));
-        th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
-        ordenar(tabla, i, numerica, asc);
-      });
-    });
-  });
+  import { iniciarTablas } from '../../scripts/tablas';
+  iniciarTablas();
 </script>
 
 <style>
