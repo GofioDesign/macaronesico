@@ -23,6 +23,12 @@ export const TEXTOS = {
     copiarEnlace: 'Copiar enlace',
     enlaceCopiado: 'Enlace copiado',
     compartirPorCorreo: 'Correo',
+    cookiesTitulo: 'Medición de visitas',
+    cookiesTexto: 'Con tu permiso usamos Google Analytics para saber cuántas personas leen cada pieza. No hay publicidad ni seguimiento entre webs. Si rechazas, la web funciona igual.',
+    cookiesMas: 'Política de cookies',
+    cookiesAceptar: 'Aceptar',
+    cookiesRechazar: 'Rechazar',
+    cookiesConfigurar: 'Configurar cookies',
   },
   pt: {
     inicio: 'Início',
@@ -45,6 +51,12 @@ export const TEXTOS = {
     copiarEnlace: 'Copiar ligação',
     enlaceCopiado: 'Ligação copiada',
     compartirPorCorreo: 'Email',
+    cookiesTitulo: 'Medição de visitas',
+    cookiesTexto: 'Com a tua autorização usamos o Google Analytics para saber quantas pessoas leem cada peça. Não há publicidade nem seguimento entre sites. Se recusares, o site funciona igual.',
+    cookiesMas: 'Política de cookies',
+    cookiesAceptar: 'Aceitar',
+    cookiesRechazar: 'Recusar',
+    cookiesConfigurar: 'Configurar cookies',
   },
   en: {
     inicio: 'Home',
@@ -67,6 +79,12 @@ export const TEXTOS = {
     copiarEnlace: 'Copy link',
     enlaceCopiado: 'Link copied',
     compartirPorCorreo: 'Email',
+    cookiesTitulo: 'Visit measurement',
+    cookiesTexto: 'With your permission we use Google Analytics to see how many people read each piece. No advertising and no cross-site tracking. If you decline, the site works the same.',
+    cookiesMas: 'Cookie policy',
+    cookiesAceptar: 'Accept',
+    cookiesRechazar: 'Decline',
+    cookiesConfigurar: 'Cookie settings',
   },
 } satisfies Record<Idioma, Record<string, string>>;
 

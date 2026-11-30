@@ -6,6 +6,8 @@ export const SITIO = {
   idioma: 'es',
   repositorio: 'https://github.com/GofioDesign/macaronesico',
   administra: { nombre: 'Gofio Design', url: 'https://github.com/GofioDesign' },
+  /** Google Analytics 4 (id «G-…»). Vacío = sin analítica ni aviso de cookies. */
+  analitica: { ga4: '' },
 };
 
 export const CATEGORIAS = {

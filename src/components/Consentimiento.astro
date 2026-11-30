@@ -1,0 +1,186 @@
+---
+/**
+ * Aviso de cookies y Google Analytics 4.
+ *
+ * Nada de Google se carga hasta que la persona pulsa «Aceptar» (modo básico
+ * del Consent Mode v2, el criterio de la AEPD). La elección se guarda en
+ * localStorage durante 12 meses; después se vuelve a preguntar.
+ * Si `SITIO.analitica.ga4` está vacío no se pinta nada.
+ */
+import { SITIO, type Idioma } from '../lib/sitio';
+import { t } from '../i18n/textos';
+
+interface Props {
+  idioma: Idioma;
+}
+const { idioma } = Astro.props;
+const id = SITIO.analitica.ga4;
+const textos = t(idioma);
+---
+
+{
+  id && (
+    <>
+      <div class="consentimiento" id="consentimiento" role="dialog" aria-live="polite" aria-labelledby="consentimiento-titulo" hidden>
+        <div class="caja">
+          <p class="titulo" id="consentimiento-titulo">{textos.cookiesTitulo}</p>
+          <p>
+            {textos.cookiesTexto}{' '}<a href="/politica-de-cookies/">{textos.cookiesMas}</a>
+          </p>
+          <div class="botones">
+            <button type="button" data-consentimiento="rechazado">{textos.cookiesRechazar}</button>
+            <button type="button" data-consentimiento="aceptado">{textos.cookiesAceptar}</button>
+          </div>
+        </div>
+      </div>
+      <script is:inline define:vars={{ id }}>
+        (() => {
+          const CLAVE = 'macaronesico-consentimiento';
+          const VIGENCIA = 365 * 24 * 60 * 60 * 1000;
+          const aviso = document.getElementById('consentimiento');
+
+          const leer = () => {
+            try {
+              const v = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+              if (v && Date.now() - v.fecha < VIGENCIA) return v.valor;
+            } catch (e) {}
+            return null;
+          };
+          const guardar = (valor) => {
+            try {
+              localStorage.setItem(CLAVE, JSON.stringify({ valor, fecha: Date.now() }));
+            } catch (e) {}
+          };
+
+          let cargado = false;
+          const cargarAnalitica = () => {
+            if (cargado) return;
+            cargado = true;
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () {
+              window.dataLayer.push(arguments);
+            };
+            gtag('consent', 'default', {
+              ad_storage: 'denied',
+              ad_user_data: 'denied',
+              ad_personalization: 'denied',
+              analytics_storage: 'granted',
+            });
+            gtag('js', new Date());
+            gtag('config', id, {
+              allow_google_signals: false,
+              allow_ad_personalization_signals: false,
+            });
+            const s = document.createElement('script');
+            s.async = true;
+            s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+            document.head.appendChild(s);
+          };
+
+          // Borra las cookies de Google Analytics si la persona retira el consentimiento.
+          const borrarCookies = () => {
+            const dominios = ['', location.hostname, '.' + location.hostname.replace(/^www\./, '')];
+            document.cookie.split(';').forEach((c) => {
+              const nombre = c.split('=')[0].trim();
+              if (!/^_ga/.test(nombre)) return;
+              dominios.forEach((d) => {
+                document.cookie = nombre + '=; Max-Age=0; path=/' + (d ? '; domain=' + d : '');
+              });
+            });
+          };
+
+          const elegir = (valor) => {
+            const antes = leer();
+            guardar(valor);
+            aviso.hidden = true;
+            if (valor === 'aceptado') cargarAnalitica();
+            else {
+              borrarCookies();
+              // Si ya estaba cargado, recargar para que deje de enviar datos.
+              if (antes === 'aceptado' && cargado) location.reload();
+            }
+          };
+
+          aviso.addEventListener('click', (e) => {
+            const boton = e.target.closest('[data-consentimiento]');
+            if (boton) elegir(boton.dataset.consentimiento);
+          });
+          // Cualquier enlace o botón con data-abrir-cookies vuelve a mostrar el aviso.
+          document.addEventListener('click', (e) => {
+            if (!e.target.closest('[data-abrir-cookies]')) return;
+            e.preventDefault();
+            aviso.hidden = false;
+            aviso.querySelector('[data-consentimiento="aceptado"]').focus();
+          });
+
+          const actual = leer();
+          if (actual === 'aceptado') cargarAnalitica();
+          else if (actual === null) aviso.hidden = false;
+        })();
+      </script>
+    </>
+  )
+}
+
+<style>
+  .consentimiento {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    padding: 0 var(--margen) var(--margen);
+    pointer-events: none;
+  }
+  .consentimiento[hidden] {
+    display: none;
+  }
+  .caja {
+    pointer-events: auto;
+    max-width: 34rem;
+    margin-left: auto;
+    background: var(--papel);
+    color: var(--tinta);
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+    padding: 1.1rem 1.25rem;
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  p {
+    margin: 0 0 0.6rem;
+  }
+  .titulo {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  a {
+    color: var(--acento);
+  }
+  .botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+  /* Mismo tamaño y peso visual: rechazar debe ser tan fácil como aceptar. */
+  button {
+    flex: 1 1 8rem;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radio);
+    border: 1px solid var(--tinta);
+    background: var(--papel);
+    color: var(--tinta);
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--papel-2);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--foco);
+    outline-offset: 2px;
+  }
+</style>

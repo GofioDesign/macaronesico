@@ -1,12 +1,15 @@
 ---
 import { getCollection } from 'astro:content';
 import { SITIO, type Idioma } from '../lib/sitio';
+import { t } from '../i18n/textos';
 
 interface Props {
   idioma: Idioma;
 }
 const paginas = await getCollection('paginas');
 const anio = new Date().getFullYear();
+const { idioma } = Astro.props;
+const textos = t(idioma);
 ---
 
 <footer class="pie">
@@ -20,6 +23,7 @@ const anio = new Date().getFullYear();
         <li><a href="/participa/">Propón una pieza</a></li>
         <li><a href="/editorial/macaronesico/">Desde dónde escribimos</a></li>
         {paginas.filter((p) => p.id !== 'participa').map((p) => <li><a href={`/${p.id}/`}>{p.data.titulo}</a></li>)}
+        {SITIO.analitica.ga4 && <li><a href="/politica-de-cookies/" data-abrir-cookies>{textos.cookiesConfigurar}</a></li>}
       </ul>
     </nav>
     <nav aria-label="Seguir y reutilizar">
