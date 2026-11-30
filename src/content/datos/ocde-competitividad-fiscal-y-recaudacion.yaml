@@ -18,43 +18,45 @@ notas: >-
   públicas (S13) en sanidad (GF07), educación (GF09) y protección social (GF10),
   sumados, en % del PIB, 2023. La OCDE no publica este desglose para Canadá,
   Corea, Costa Rica, México, Nueva Zelanda y Turquía: quedan sin dato.
+  Puesto en gasto social: orden de los 32 países con dato, de mayor a menor
+  gasto social en % del PIB (1 = el que más dedica). Elaboración de macaronesico.
 csv: |
-  País (puesto en el índice),Puesto,Puntuación del índice 2026,Ingresos tributarios (% del PIB),Gasto social (% del PIB)
-  1. Estonia,1,100,33.6,26.3
-  2. Letonia,2,92.5,32.5,24.9
-  3. Nueva Zelanda,3,88.2,33.7,
-  4. Suiza,4,86.8,26.9,20.9
-  5. Lituania,5,82.6,32.1,24.5
-  6. Luxemburgo,6,81.9,39.8,30.3
-  7. Chequia,7,79.4,33.2,26.9
-  8. Australia,8,78.9,29.9,23.9
-  9. Turquía,9,76,23.2,
-  10. Hungría,10,75.6,35.0,21.5
-  11. Israel,11,75.1,29.8,23.0
-  12. Eslovaquia,12,74.7,35.1,29.0
-  13. Suecia,13,74.6,41.7,33.2
-  14. Costa Rica,14,73.3,24.9,
-  15. Canadá,15,72.2,34.8,
-  16. Países Bajos,16,71.6,39.3,28.2
-  17. Estados Unidos,17,71.2,25.6,23.4
-  18. Austria,18,70.9,42.6,35.5
-  19. Alemania,19,69.2,37.3,31.7
-  20. Noruega,20,67.5,41.6,30.1
-  21. México,21,66.9,17.7,
-  22. Finlandia,22,66.2,42.8,39.7
-  23. Grecia,23,65.9,38.9,28.3
-  24. Chile,24,65.2,20.6,18.5
-  25. Eslovenia,25,64.5,36.4,29.8
-  26. Corea,26,63.8,26.9,
-  27. Bélgica,27,63.5,41.9,34.3
-  28. Japón,28,62.3,33.7,27.5
-  29. Irlanda,29,62.2,21.3,16.0
-  30. Reino Unido,30,61.9,35.0,29.0
-  31. Dinamarca,31,61.6,44.0,33.3
-  32. Polonia,32,61.2,34.9,27.5
-  33. Portugal,33,59.6,35.3,27.6
-  34. Islandia,34,59,35.9,25.7
-  35. España,35,57.5,36.4,29.3
-  36. Italia,36,50.8,41.5,31.5
-  37. Colombia,37,47.3,22.1,27.1
-  38. Francia,38,45.7,43.9,37.2
+  País,País y puestos,Puesto,Puntuación del índice 2026,Ingresos tributarios (% del PIB),Gasto social (% del PIB),Puesto en gasto social
+  Estonia,Estonia · 1.º fiscal · 22.º social,1,100,33.6,26.3,22
+  Letonia,Letonia · 2.º fiscal · 24.º social,2,92.5,32.5,24.9,24
+  Nueva Zelanda,Nueva Zelanda · 3.º fiscal,3,88.2,33.7,,
+  Suiza,Suiza · 4.º fiscal · 30.º social,4,86.8,26.9,20.9,30
+  Lituania,Lituania · 5.º fiscal · 25.º social,5,82.6,32.1,24.5,25
+  Luxemburgo,Luxemburgo · 6.º fiscal · 9.º social,6,81.9,39.8,30.3,9
+  Chequia,Chequia · 7.º fiscal · 21.º social,7,79.4,33.2,26.9,21
+  Australia,Australia · 8.º fiscal · 26.º social,8,78.9,29.9,23.9,26
+  Turquía,Turquía · 9.º fiscal,9,76,23.2,,
+  Hungría,Hungría · 10.º fiscal · 29.º social,10,75.6,35.0,21.5,29
+  Israel,Israel · 11.º fiscal · 28.º social,11,75.1,29.8,23.0,28
+  Eslovaquia,Eslovaquia · 12.º fiscal · 13.º social,12,74.7,35.1,29.0,13
+  Suecia,Suecia · 13.º fiscal · 6.º social,13,74.6,41.7,33.2,6
+  Costa Rica,Costa Rica · 14.º fiscal,14,73.3,24.9,,
+  Canadá,Canadá · 15.º fiscal,15,72.2,34.8,,
+  Países Bajos,Países Bajos · 16.º fiscal · 16.º social,16,71.6,39.3,28.2,16
+  Estados Unidos,Estados Unidos · 17.º fiscal · 27.º social,17,71.2,25.6,23.4,27
+  Austria,Austria · 18.º fiscal · 3.º social,18,70.9,42.6,35.5,3
+  Alemania,Alemania · 19.º fiscal · 7.º social,19,69.2,37.3,31.7,7
+  Noruega,Noruega · 20.º fiscal · 10.º social,20,67.5,41.6,30.1,10
+  México,México · 21.º fiscal,21,66.9,17.7,,
+  Finlandia,Finlandia · 22.º fiscal · 1.º social,22,66.2,42.8,39.7,1
+  Grecia,Grecia · 23.º fiscal · 15.º social,23,65.9,38.9,28.3,15
+  Chile,Chile · 24.º fiscal · 31.º social,24,65.2,20.6,18.5,31
+  Eslovenia,Eslovenia · 25.º fiscal · 11.º social,25,64.5,36.4,29.8,11
+  Corea,Corea · 26.º fiscal,26,63.8,26.9,,
+  Bélgica,Bélgica · 27.º fiscal · 4.º social,27,63.5,41.9,34.3,4
+  Japón,Japón · 28.º fiscal · 18.º social,28,62.3,33.7,27.5,18
+  Irlanda,Irlanda · 29.º fiscal · 32.º social,29,62.2,21.3,16.0,32
+  Reino Unido,Reino Unido · 30.º fiscal · 13.º social,30,61.9,35.0,29.0,13
+  Dinamarca,Dinamarca · 31.º fiscal · 5.º social,31,61.6,44.0,33.3,5
+  Polonia,Polonia · 32.º fiscal · 18.º social,32,61.2,34.9,27.5,18
+  Portugal,Portugal · 33.º fiscal · 17.º social,33,59.6,35.3,27.6,17
+  Islandia,Islandia · 34.º fiscal · 23.º social,34,59,35.9,25.7,23
+  España,España · 35.º fiscal · 12.º social,35,57.5,36.4,29.3,12
+  Italia,Italia · 36.º fiscal · 8.º social,36,50.8,41.5,31.5,8
+  Colombia,Colombia · 37.º fiscal · 20.º social,37,47.3,22.1,27.1,20
+  Francia,Francia · 38.º fiscal · 2.º social,38,45.7,43.9,37.2,2

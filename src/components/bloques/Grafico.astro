@@ -16,9 +16,14 @@ interface Props {
   orden?: string;
   unidad?: string;
   pie?: string;
+  /**
+   * Botones para reordenar el gráfico en la página, separados por «;».
+   * Cada uno: «Texto del botón:Columna:asc|desc». El primero marca el orden inicial.
+   */
+  ordenes?: string;
 }
 
-const { datos, tipo = 'puntos', titulo, etiqueta, series, orden, unidad = '%', pie } = Astro.props;
+const { datos, tipo = 'puntos', titulo, etiqueta, series, orden, unidad = '%', pie, ordenes } = Astro.props;
 const { meta, tabla } = await cargarDatos(datos);
 
 const colEtiqueta = etiqueta && tabla.columnas.includes(etiqueta) ? etiqueta : tabla.columnas[0];
@@ -32,6 +37,16 @@ if (cols.length === 0) {
 const modo = tipo === 'puntos' && cols.length === 2 ? 'puntos' : 'barras';
 
 const filas = ordenarFilas(tabla, orden);
+const botones = (ordenes ?? '')
+  .split(';')
+  .map((o) => o.trim())
+  .filter(Boolean)
+  .map((o) => {
+    const [texto, columna, dir = 'asc'] = o.split(':').map((x) => x.trim());
+    return { texto, indice: tabla.columnas.indexOf(columna), dir: dir === 'desc' ? 'desc' : 'asc' };
+  })
+  .filter((b) => b.texto && b.indice >= 0);
+const valorOrden = (f: Record<string, string>, i: number) => f[tabla.columnas[i]] ?? '';
 const valores = filas.flatMap((f) => cols.map((c) => Number(f[c])));
 const maximo = Math.max(...valores, 0);
 const escalaMax = unidad === '%' && maximo <= 100 ? 100 : Math.ceil(maximo / 10) * 10 || 1;
@@ -46,6 +61,19 @@ const diferencia = (f: Record<string, string>) => {
 
 <figure class:list={['grafico', 'amplio', `grafico-${modo}`]}>
   {titulo && <figcaption class="titulo">{titulo}</figcaption>}
+
+  {
+    botones.length > 0 && (
+      <div class="ordenar" role="group" aria-label="Ordenar el gráfico" hidden>
+        <span class="ordenar-et">Ordenar por:</span>
+        {botones.map((b, i) => (
+          <button type="button" data-col={b.indice} data-dir={b.dir} aria-pressed={i === 0 ? 'true' : 'false'}>
+            {b.texto}
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   <ul class="leyenda" aria-label="Leyenda">
     {
@@ -80,7 +108,7 @@ const diferencia = (f: Record<string, string>) => {
           const a = Number(f[cols[0]]);
           const b = Number(f[cols[1]] ?? 0);
           return (
-            <li class="fila">
+            <li class="fila" data-orden={botones.length ? JSON.stringify(botones.map((b) => valorOrden(f, b.indice))) : undefined}>
               <span class="et">{f[colEtiqueta]}</span>
               <span class="pista">
                 {marcas.map((m) => (
@@ -136,7 +164,68 @@ const diferencia = (f: Record<string, string>) => {
   </p>
 </figure>
 
+<script>
+  // Reordena las filas del gráfico con los botones de «Ordenar por» (mejora progresiva).
+  for (const grupo of document.querySelectorAll<HTMLElement>('.grafico .ordenar')) {
+    const figura = grupo.closest('.grafico');
+    const lista = figura?.querySelector<HTMLOListElement>('ol.filas');
+    if (!lista) continue;
+    const botones = [...grupo.querySelectorAll<HTMLButtonElement>('button')];
+    grupo.hidden = false;
+    for (const boton of botones) {
+      boton.addEventListener('click', () => {
+        const k = botones.indexOf(boton);
+        const signo = boton.dataset.dir === 'desc' ? -1 : 1;
+        const filas = [...lista.querySelectorAll<HTMLLIElement>(':scope > li')];
+        const valor = (li: HTMLLIElement) => (JSON.parse(li.dataset.orden ?? '[]') as string[])[k] ?? '';
+        filas.sort((a, b) => {
+          const x = valor(a);
+          const y = valor(b);
+          if (x === '' || y === '') return x === y ? 0 : x === '' ? 1 : -1;
+          const nx = Number(x);
+          const ny = Number(y);
+          if (Number.isFinite(nx) && Number.isFinite(ny)) return (nx - ny) * signo;
+          return x.localeCompare(y, 'es') * signo;
+        });
+        lista.append(...filas);
+        for (const b of botones) b.setAttribute('aria-pressed', b === boton ? 'true' : 'false');
+      });
+    }
+  }
+</script>
+
 <style>
+  .ordenar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block: 0.5rem 0.75rem;
+  }
+  .ordenar[hidden] {
+    display: none;
+  }
+  .ordenar-et {
+    margin-inline-end: 0.25rem;
+  }
+  .ordenar button {
+    font: inherit;
+    color: var(--tinta-2);
+    background: none;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 0.15rem 0.7rem;
+    cursor: pointer;
+  }
+  .ordenar button[aria-pressed='true'] {
+    color: var(--fondo, #fff);
+    background: var(--tinta, #222);
+    border-color: var(--tinta, #222);
+  }
+  .ordenar button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
   .grafico {
     margin-block: 2.5rem !important;
     font-family: var(--sans);
