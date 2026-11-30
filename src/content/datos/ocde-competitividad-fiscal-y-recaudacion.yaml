@@ -2,8 +2,9 @@ titulo: 'Índice de competitividad fiscal 2026 y recaudación tributaria en 2023
 descripcion: >-
   Puesto y puntuación de cada país en el International Tax Competitiveness Index
   2026 de Tax Foundation, junto a sus ingresos tributarios totales en 2023 como
-  porcentaje del PIB según la OCDE.
-fuente: Tax Foundation (International Tax Competitiveness Index 2026) y OCDE (Revenue Statistics 2025)
+  porcentaje del PIB según la OCDE, y su gasto público social (protección
+  social, sanidad y educación) en 2023.
+fuente: Tax Foundation (International Tax Competitiveness Index 2026) y OCDE (Revenue Statistics 2025 y Government at a Glance 2025)
 url: https://taxfoundation.org/research/all/global/2026-international-tax-competitiveness-index/
 fecha: 2026-11-30
 licencia: Datos de Tax Foundation y OCDE; elaboración de macaronesico (CC BY 4.0)
@@ -12,44 +13,48 @@ notas: >-
   ingresos tributarios totales de las administraciones públicas (S13), incluidas
   las cotizaciones sociales, en % del PIB, 2023 (último año con cifras
   definitivas). Redondeado a un decimal. La puntuación del índice va de 0 a 100
-  y no es un tipo impositivo.
+  y no es un tipo impositivo. Gasto social: OCDE, Government at a Glance 2025,
+  conjunto DSD_GOV_COFOG@DF_GOV_COFOG_2025, gasto de las administraciones
+  públicas (S13) en sanidad (GF07), educación (GF09) y protección social (GF10),
+  sumados, en % del PIB, 2023. La OCDE no publica este desglose para Canadá,
+  Corea, Costa Rica, México, Nueva Zelanda y Turquía: quedan sin dato.
 csv: |
-  País (puesto en el índice),Puesto,Puntuación del índice 2026,Ingresos tributarios (% del PIB)
-  1. Estonia,1,100,33.6
-  2. Letonia,2,92.5,32.5
-  3. Nueva Zelanda,3,88.2,33.7
-  4. Suiza,4,86.8,26.9
-  5. Lituania,5,82.6,32.1
-  6. Luxemburgo,6,81.9,39.8
-  7. Chequia,7,79.4,33.2
-  8. Australia,8,78.9,29.9
-  9. Turquía,9,76,23.2
-  10. Hungría,10,75.6,35.0
-  11. Israel,11,75.1,29.8
-  12. Eslovaquia,12,74.7,35.1
-  13. Suecia,13,74.6,41.7
-  14. Costa Rica,14,73.3,24.9
-  15. Canadá,15,72.2,34.8
-  16. Países Bajos,16,71.6,39.3
-  17. Estados Unidos,17,71.2,25.6
-  18. Austria,18,70.9,42.6
-  19. Alemania,19,69.2,37.3
-  20. Noruega,20,67.5,41.6
-  21. México,21,66.9,17.7
-  22. Finlandia,22,66.2,42.8
-  23. Grecia,23,65.9,38.9
-  24. Chile,24,65.2,20.6
-  25. Eslovenia,25,64.5,36.4
-  26. Corea,26,63.8,26.9
-  27. Bélgica,27,63.5,41.9
-  28. Japón,28,62.3,33.7
-  29. Irlanda,29,62.2,21.3
-  30. Reino Unido,30,61.9,35.0
-  31. Dinamarca,31,61.6,44.0
-  32. Polonia,32,61.2,34.9
-  33. Portugal,33,59.6,35.3
-  34. Islandia,34,59,35.9
-  35. España,35,57.5,36.4
-  36. Italia,36,50.8,41.5
-  37. Colombia,37,47.3,22.1
-  38. Francia,38,45.7,43.9
+  País (puesto en el índice),Puesto,Puntuación del índice 2026,Ingresos tributarios (% del PIB),Gasto social (% del PIB)
+  1. Estonia,1,100,33.6,26.3
+  2. Letonia,2,92.5,32.5,24.9
+  3. Nueva Zelanda,3,88.2,33.7,
+  4. Suiza,4,86.8,26.9,20.9
+  5. Lituania,5,82.6,32.1,24.5
+  6. Luxemburgo,6,81.9,39.8,30.3
+  7. Chequia,7,79.4,33.2,26.9
+  8. Australia,8,78.9,29.9,23.9
+  9. Turquía,9,76,23.2,
+  10. Hungría,10,75.6,35.0,21.5
+  11. Israel,11,75.1,29.8,23.0
+  12. Eslovaquia,12,74.7,35.1,29.0
+  13. Suecia,13,74.6,41.7,33.2
+  14. Costa Rica,14,73.3,24.9,
+  15. Canadá,15,72.2,34.8,
+  16. Países Bajos,16,71.6,39.3,28.2
+  17. Estados Unidos,17,71.2,25.6,23.4
+  18. Austria,18,70.9,42.6,35.5
+  19. Alemania,19,69.2,37.3,31.7
+  20. Noruega,20,67.5,41.6,30.1
+  21. México,21,66.9,17.7,
+  22. Finlandia,22,66.2,42.8,39.7
+  23. Grecia,23,65.9,38.9,28.3
+  24. Chile,24,65.2,20.6,18.5
+  25. Eslovenia,25,64.5,36.4,29.8
+  26. Corea,26,63.8,26.9,
+  27. Bélgica,27,63.5,41.9,34.3
+  28. Japón,28,62.3,33.7,27.5
+  29. Irlanda,29,62.2,21.3,16.0
+  30. Reino Unido,30,61.9,35.0,29.0
+  31. Dinamarca,31,61.6,44.0,33.3
+  32. Polonia,32,61.2,34.9,27.5
+  33. Portugal,33,59.6,35.3,27.6
+  34. Islandia,34,59,35.9,25.7
+  35. España,35,57.5,36.4,29.3
+  36. Italia,36,50.8,41.5,31.5
+  37. Colombia,37,47.3,22.1,27.1
+  38. Francia,38,45.7,43.9,37.2

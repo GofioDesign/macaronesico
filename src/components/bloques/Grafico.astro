@@ -101,18 +101,24 @@ const diferencia = (f: Record<string, string>) => {
                   </>
                 ) : (
                   <span class="barras">
-                    {cols.map((c, i) => (
-                      <span class="barra-fila">
-                        <span
-                          class:list={['barra', `s${i + 1}`]}
-                          style={`width:${pos(Number(f[c]))}`}
-                          tabindex="0"
-                          data-valor={`${c}: ${fmt(f[c])}`}
-                          aria-label={`${f[colEtiqueta]}. ${c}: ${fmt(f[c])}`}
-                        />
-                        <span class="valor">{fmt(f[c])}</span>
-                      </span>
-                    ))}
+                    {cols.map((c, i) =>
+                      esNumero(f[c]) ? (
+                        <span class="barra-fila">
+                          <span
+                            class:list={['barra', `s${i + 1}`]}
+                            style={`width:${pos(Number(f[c]))}`}
+                            tabindex="0"
+                            data-valor={`${c}: ${fmt(f[c])}`}
+                            aria-label={`${f[colEtiqueta]}. ${c}: ${fmt(f[c])}`}
+                          />
+                          <span class="valor">{fmt(f[c])}</span>
+                        </span>
+                      ) : (
+                        <span class="barra-fila">
+                          <span class="valor sin-dato">{c}: sin dato</span>
+                        </span>
+                      ),
+                    )}
                   </span>
                 )}
               </span>
