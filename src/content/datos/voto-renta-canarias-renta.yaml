@@ -1,0 +1,26 @@
+titulo: 'Voto por bloques según la renta de la sección en Canarias (2023 y 2026)'
+descripcion: >-
+  Las secciones censales de cada provincia canaria ordenadas por renta neta
+  media por persona (INE, 2024) y divididas en cinco grupos con el
+  mismo número de secciones. Porcentaje de voto a cada bloque en cada grupo.
+fuente: Ministerio del Interior (resultados difundidos por RTVE) e INE (ADRH)
+url: https://www.ine.es/jaxiT3/Tabla.htm?t=31151
+fecha: 2026-11-30
+licencia: Datos de Interior, RTVE e INE; elaboración de macaronesico (CC BY 4.0)
+notas: >-
+  Votos a candidaturas sumados dentro de cada grupo. Izquierda: PSOE, Sumar y Nueva Canarias. Derecha: PP, VOX y SALF. CC: Coalición Canaria (con Primero Canarias en 2026). Se
+  separan las provincias porque en 2023 VOX no presentó candidatura al
+  Congreso en Santa Cruz de Tenerife. Quedan fuera las secciones sin dato de
+  renta. El 29N, escrutinio provisional.
+csv: |
+  Tramo,Provincia,Renta desde (€),Renta hasta (€),Derecha 2023 (%),Derecha 2026 (%),VOX 2023 (%),VOX 2026 (%),Izquierda 2023 (%),Izquierda 2026 (%),CC 2023 (%),CC 2026 (%),Secciones
+  Las Palmas: 20 % más pobre,Las Palmas,8819,12078,34.7,46.8,15.6,21.1,58.3,42.0,5.5,9.0,146
+  Las Palmas: Segundo 20 %,Las Palmas,12078,13254,39.0,49.5,16.1,21.1,53.2,36.7,6.6,11.8,146
+  Las Palmas: 20 % central,Las Palmas,13261,14429,39.5,49.5,15.1,19.5,52.1,35.0,7.3,13.7,146
+  Las Palmas: Cuarto 20 %,Las Palmas,14431,16748,39.2,49.1,13.7,18.3,52.2,36.3,7.5,12.8,146
+  Las Palmas: 20 % más rico,Las Palmas,16815,35950,48.7,55.8,13.6,16.7,45.0,34.6,5.2,8.0,146
+  S/C de Tenerife: 20 % más pobre,Santa Cruz de Tenerife,8560,11803,33.0,52.5,0.0,22.7,47.2,35.6,17.5,9.9,137
+  S/C de Tenerife: Segundo 20 %,Santa Cruz de Tenerife,11821,12804,34.0,53.9,0.0,22.5,45.4,33.5,18.6,10.6,138
+  S/C de Tenerife: 20 % central,Santa Cruz de Tenerife,12809,14294,34.0,51.8,0.0,20.0,45.2,35.0,18.9,11.2,138
+  S/C de Tenerife: Cuarto 20 %,Santa Cruz de Tenerife,14297,16700,34.6,50.2,0.0,17.9,46.8,37.1,16.7,10.6,138
+  S/C de Tenerife: 20 % más rico,Santa Cruz de Tenerife,16762,32312,42.2,53.6,0.0,15.6,43.3,35.9,13.0,8.6,138

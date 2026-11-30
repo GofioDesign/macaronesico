@@ -1,0 +1,531 @@
+---
+/**
+ * Mapa de secciones censales de Canarias: voto por bloques y renta.
+ * Se genera entero al compilar como SVG en línea: sin teselas, sin
+ * bibliotecas y sin JavaScript para cambiar de vista o de isla (botones de
+ * radio y CSS). Un script mínimo solo añade el recuadro con los datos de la
+ * sección que se toca o se señala; sin él, cada sección tiene su <title>.
+ *
+ * Vistas:
+ *  - «2023» y «2026»: ventaja de la derecha sobre la izquierda, en puntos.
+ *  - «Cambio»: cuánto subió o bajó el bloque de derecha de 2023 a 2026.
+ *  - «Renta»: renta neta media por persona del INE.
+ *  - «Cambio y renta»: dispersión de las secciones (renta frente a cambio)
+ *    con la media de cada quinto de secciones según su renta. Los puntos no
+ *    llevan <title> propio (pesaría el doble): el script toma el del mapa.
+ *
+ * Columnas que necesita el conjunto de datos (las escribe
+ * scripts/elecciones/preparar.mjs): Sección, Municipio, Isla, Izquierda/
+ * Derecha/CC {año} (%), Cambio derecha (puntos), Más votado {año},
+ * Renta por persona {año} (€), Votos {año}.
+ * Contornos: src/geo/{geometria}.json (mismo script).
+ */
+import { cargarDatos, formatoNumero } from '../../lib/datos';
+
+interface Props {
+  datos: string;
+  geometria?: string;
+  /** Solo para RSS y WordPress (versión portátil) */
+  resumen?: string;
+  titulo?: string;
+  pie?: string;
+}
+
+const { datos, geometria = 'secciones-canarias-2026', titulo, pie } = Astro.props;
+const { meta, tabla } = await cargarDatos(datos);
+
+const archivos = import.meta.glob<{ default: Geo }>('../../geo/*.json', { eager: true });
+type Geo = { ancho: number; alto: number; zonas: Record<string, number[]>; secciones: Record<string, string> };
+const geo = archivos[`../../geo/${geometria}.json`]?.default;
+if (!geo) throw new Error(`[macaronesico] No existe src/geo/${geometria}.json`);
+
+const A = ['2023', '2026'] as const;
+const colRenta = tabla.columnas.find((c) => /^Renta por persona \d{4} \(€\)$/.test(c)) ?? '';
+const anioRenta = colRenta.match(/\d{4}/)?.[0] ?? '';
+for (const c of ['Sección', 'Municipio', 'Isla', 'Cambio derecha (puntos)', colRenta, ...A.flatMap((a) => [`Izquierda ${a} (%)`, `Derecha ${a} (%)`])]) {
+  if (!c || !tabla.columnas.includes(c)) throw new Error(`[macaronesico] Al mapa de "${datos}" le falta la columna "${c}".`);
+}
+
+/* ---------- Escalas ---------- */
+
+const num = (v: string | undefined) => (v === undefined || v === '' ? null : Number(v));
+const fmt = (v: number, dec = 1) => formatoNumero(v.toFixed(dec), 'es-ES');
+const euros = (v: number) => `${new Intl.NumberFormat('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions).format(v)} €`;
+
+// Ventaja de la derecha (puntos): de -3 (izquierda clara) a +3 (derecha clara).
+const CORTES_VENTAJA = [-30, -15, -5, 5, 15, 30];
+const claseVentaja = (v: number) => CORTES_VENTAJA.filter((c) => v >= c).length - 3; // -3..3
+// Cambio de la derecha (puntos)
+const CORTES_CAMBIO = [0, 5, 10, 15, 20];
+const claseCambio = (v: number) => CORTES_CAMBIO.filter((c) => v >= c).length; // 0..5
+// Renta: quintos de las secciones del mapa
+const rentas = tabla.filas.map((f) => num(f[colRenta])).filter((v): v is number => v !== null).sort((a, b) => a - b);
+const CORTES_RENTA = [0.2, 0.4, 0.6, 0.8].map((q) => rentas[Math.floor(q * rentas.length)]);
+const claseRenta = (v: number) => CORTES_RENTA.filter((c) => v >= c).length + 1; // 1..5
+
+const nombreVentaja = (v: number) =>
+  Math.abs(v) < 0.05 ? 'empate entre izquierda y derecha' : `${v > 0 ? 'derecha' : 'izquierda'} +${fmt(Math.abs(v))} puntos`;
+
+/* ---------- Secciones ---------- */
+
+const secciones = tabla.filas
+  .filter((f) => geo.secciones[f['Sección']])
+  .map((f) => {
+    const clases: string[] = [];
+    const lineas = [`${f['Municipio']} (${f['Isla']}) · sección ${f['Sección']}`];
+    for (const [i, a] of A.entries()) {
+      const iz = num(f[`Izquierda ${a} (%)`]);
+      const de = num(f[`Derecha ${a} (%)`]);
+      const cc = num(f[`CC ${a} (%)`]);
+      if (iz === null || de === null) {
+        clases.push(`${'ab'[i]}x`);
+        continue;
+      }
+      clases.push(`${'ab'[i]}${claseVentaja(de - iz) + 3}`);
+      lineas.push(
+        `${a}: izquierda ${fmt(iz)} %, derecha ${fmt(de)} %${cc !== null ? `, CC ${fmt(cc)} %` : ''}. Más votado: ${f[`Más votado ${a}`] || '—'}`,
+      );
+    }
+    const cambio = num(f['Cambio derecha (puntos)']);
+    clases.push(cambio === null ? 'cx' : `c${claseCambio(cambio)}`);
+    if (cambio !== null) lineas.push(`Derecha de 2023 a 2026: ${cambio > 0 ? '+' : ''}${fmt(cambio)} puntos`);
+    const renta = num(f[colRenta]);
+    clases.push(renta === null ? 'rx' : `r${claseRenta(renta)}`);
+    lineas.push(renta === null ? `Renta ${anioRenta}: sin dato` : `Renta neta por persona ${anioRenta}: ${euros(renta)}`);
+    return { cod: f['Sección'], d: geo.secciones[f['Sección']], clases: clases.join(' '), titulo: lineas.join('\n') };
+  });
+
+/* ---------- Encuadres (islas y ciudades) ---------- */
+
+const VW = 1000;
+const VH = 560;
+const ESCALA = Math.min(VW / geo.ancho, VH / geo.alto);
+const desplX = (VW - geo.ancho * ESCALA) / 2;
+const desplY = (VH - geo.alto * ESCALA) / 2;
+const ZONAS: [string, string, number[]][] = [
+  ['canarias', 'Canarias', [0, 0, geo.ancho, geo.alto]],
+  ...Object.entries(geo.zonas).map(([n, caja], i) => [`z${i}`, n, caja] as [string, string, number[]]),
+];
+const encuadre = ([x, y, w, h]: number[]) => {
+  const m = 0.06;
+  const [cx, cy, cw, ch] = [x - w * m, y - h * m, w * (1 + 2 * m), h * (1 + 2 * m)];
+  const s = Math.min(VW / cw, VH / ch);
+  const tx = (VW - cw * s) / 2 - cx * s;
+  const ty = (VH - ch * s) / 2 - cy * s;
+  return { s, tx, ty };
+};
+
+/* ---------- Dispersión: renta frente a cambio ---------- */
+
+const puntos = tabla.filas
+  .map((f) => ({ r: num(f[colRenta]), c: num(f['Cambio derecha (puntos)']), f }))
+  .filter((p): p is { r: number; c: number; f: Record<string, string> } => p.r !== null && p.c !== null);
+const D = { x0: 64, x1: 950, y0: 24, y1: 500 };
+const rMin = 8000;
+const rMax = Math.ceil(Math.max(...puntos.map((p) => p.r)) / 4000) * 4000;
+const cMin = Math.floor(Math.min(...puntos.map((p) => p.c), 0) / 10) * 10;
+const cMax = Math.ceil(Math.max(...puntos.map((p) => p.c)) / 10) * 10;
+const sx = (r: number) => D.x0 + ((r - rMin) / (rMax - rMin)) * (D.x1 - D.x0);
+const sy = (c: number) => D.y1 - ((c - cMin) / (cMax - cMin)) * (D.y1 - D.y0);
+const marcasX = Array.from({ length: Math.floor((rMax - rMin) / 4000) + 1 }, (_, i) => rMin + i * 4000);
+const marcasY = Array.from({ length: (cMax - cMin) / 10 + 1 }, (_, i) => cMin + i * 10);
+// Media del cambio (ponderada por votos) en cada quinto de secciones según su
+// renta, por separado en cada grupo (provincia, si existe la columna).
+const grupoDe = (f: Record<string, string>) => f['Provincia'] ?? 'Canarias';
+const grupos = [...new Set(puntos.map((p) => grupoDe(p.f)))];
+const lineas = grupos.map((nombre, k) => {
+  const ordenadas = puntos.filter((p) => grupoDe(p.f) === nombre).sort((a, b) => a.r - b.r);
+  const quintos = [0, 1, 2, 3, 4].map((q) => {
+    const g = ordenadas.slice(Math.floor((q * ordenadas.length) / 5), Math.floor(((q + 1) * ordenadas.length) / 5));
+    const peso = (p: (typeof g)[number]) => Number(p.f['Votos 2026']) || 1;
+    const total = g.reduce((s, p) => s + peso(p), 0);
+    return { r: g.reduce((s, p) => s + p.r, 0) / g.length, c: g.reduce((s, p) => s + p.c * peso(p), 0) / total };
+  });
+  return { nombre, k, quintos };
+});
+
+const id = `mapa-${meta.id}`;
+const VISTAS = [
+  ['v23', '2023'],
+  ['v26', '2026'],
+  ['vc', 'Cambio'],
+  ['vr', 'Renta'],
+  ['vd', 'Cambio y renta'],
+];
+---
+
+<figure class="mapa amplio" id={id}>
+  {titulo && <figcaption class="titulo">{titulo}</figcaption>}
+
+  {/* Los controles van antes del lienzo para que el CSS pueda leerlos */}
+  {VISTAS.map(([v], i) => <input type="radio" class="radio" name={`${id}-vista`} id={`${id}-${v}`} data-vista={v} checked={i === 0} />)}
+  {ZONAS.map(([z], i) => <input type="radio" class="radio" name={`${id}-zona`} id={`${id}-${z}`} data-zona={z} checked={i === 0} />)}
+
+  <div class="controles">
+    <div class="grupo" role="group" aria-label="Qué ver">
+      {VISTAS.map(([v, t]) => <label for={`${id}-${v}`} class={`boton b-${v}`}>{t}</label>)}
+    </div>
+    <div class="grupo zonas" role="group" aria-label="Dónde mirar">
+      {ZONAS.map(([z, t]) => <label for={`${id}-${z}`} class={`boton b-${z}`}>{t}</label>)}
+    </div>
+  </div>
+
+  <div class="leyendas">
+    <div class="leyenda l-ventaja">
+      <span class="extremo">Gana la izquierda</span>
+      <span class="escala">
+        {[0, 1, 2, 3, 4, 5, 6].map((k) => <span class={`a${k}`} />)}
+      </span>
+      <span class="extremo">Gana la derecha</span>
+      <span class="nota">Diferencia en puntos: más de 30, 15 a 30, 5 a 15 y menos de 5 (gris)</span>
+    </div>
+    <div class="leyenda l-cambio">
+      <span class="extremo">Baja</span>
+      <span class="escala">{[0, 1, 2, 3, 4, 5].map((k) => <span class={`c${k}`} />)}</span>
+      <span class="extremo">Sube más de 20 puntos</span>
+      <span class="nota">Cambio del voto a PP, VOX y SALF entre 2023 y 2026, en tramos de 5 puntos</span>
+    </div>
+    <div class="leyenda l-renta">
+      <span class="extremo">{euros(rentas[0])}</span>
+      <span class="escala">{[1, 2, 3, 4, 5].map((k) => <span class={`r${k}`} />)}</span>
+      <span class="extremo">{euros(rentas.at(-1) ?? 0)}</span>
+      <span class="nota">Renta neta media por persona en {anioRenta}, en cinco grupos con el mismo número de secciones</span>
+    </div>
+    <div class="leyenda l-disp">
+      <span class="punto-ley" aria-hidden="true" /> Una sección
+      <span class="linea-ley" aria-hidden="true" /> Media de cada quinto de secciones, de la más pobre a la más rica{grupos.length > 1 && <>, por {grupos.length === 2 ? 'provincia' : 'grupo'} (línea continua: {grupos[0]}; discontinua: {grupos[1]})</>}
+    </div>
+  </div>
+
+  <div class="lienzo">
+    <svg
+      class="svg-mapa"
+      viewBox={`0 0 ${VW} ${VH}`}
+      role="img"
+      aria-label={`${titulo ?? meta.data.titulo}. Cada sección censal coloreada según la vista elegida. Los valores están en la tabla de datos.`}
+    >
+      <g class="zoom">
+        <g transform={`translate(${desplX.toFixed(2)} ${desplY.toFixed(2)}) scale(${ESCALA.toFixed(6)})`}>
+          {secciones.map((s) => <path d={s.d} class={s.clases} data-s={s.cod}><title>{s.titulo}</title></path>)}
+        </g>
+      </g>
+    </svg>
+
+    <svg class="svg-disp" viewBox="0 0 1000 560" role="img" aria-label={`Cada punto es una sección: renta por persona (horizontal) frente al cambio del voto a la derecha entre 2023 y 2026 (vertical).`}>
+      {marcasY.map((m) => (
+        <g class="eje">
+          <line x1={D.x0} x2={D.x1} y1={sy(m)} y2={sy(m)} class:list={{ cero: m === 0 }} />
+          <text x={D.x0 - 8} y={sy(m)} dy="0.32em" text-anchor="end">{m > 0 ? `+${m}` : m}</text>
+        </g>
+      ))}
+      {marcasX.map((m) => (
+        <text class="eje" x={sx(m)} y={D.y1 + 22} text-anchor="middle">{euros(m)}</text>
+      ))}
+      <text class="eje titulo-eje" x={D.x0} y={D.y0 - 10}>Cambio del voto a la derecha (puntos)</text>
+      <text class="eje titulo-eje" x={D.x1} y={D.y1 + 48} text-anchor="end">Renta neta por persona, {anioRenta}</text>
+      <g class="nube">
+        {puntos.map((p) => (
+          <circle cx={sx(p.r).toFixed(1)} cy={sy(p.c).toFixed(1)} r="3" data-s={p.f['Sección']} />
+        ))}
+      </g>
+      {lineas.map((l) => (
+        <g class:list={['media', `m${l.k}`]}>
+          <polyline points={l.quintos.map((q) => `${sx(q.r).toFixed(1)},${sy(q.c).toFixed(1)}`).join(' ')} />
+          {l.quintos.map((q) => (
+            <circle cx={sx(q.r).toFixed(1)} cy={sy(q.c).toFixed(1)} r="6">
+              <title>{`${l.nombre}, media del quinto: renta ${euros(Math.round(q.r))}, derecha ${q.c > 0 ? '+' : ''}${fmt(q.c)} puntos`}</title>
+            </circle>
+          ))}
+          <text x={sx(l.quintos[4].r) + 10} y={sy(l.quintos[4].c)} dy="0.32em">{l.nombre}</text>
+        </g>
+      ))}
+    </svg>
+  </div>
+
+  <p class="info" aria-live="polite">Pasa por encima o toca una sección para ver sus datos.</p>
+
+  <p class="pie">
+    {pie && <span>{pie} </span>}
+    <a href={`/datos/${meta.id}/`}>Ver los datos</a>
+  </p>
+</figure>
+
+<style>
+  .mapa {
+    margin-block: 2.5rem !important;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    color: var(--tinta-2);
+    /* Colores derivados de las dos series validadas y de la tinta */
+    --izq: var(--serie-2);
+    --der: var(--serie-1);
+    --neutro: color-mix(in oklab, var(--tinta) 20%, var(--papel));
+    --sin-dato: var(--papel-2);
+  }
+  .titulo {
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--tinta);
+    margin-bottom: 0.75rem;
+  }
+  .radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .controles {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .grupo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .boton {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--linea);
+    border-radius: 999px;
+    cursor: pointer;
+    color: var(--tinta);
+    background: var(--papel);
+    line-height: 1.3;
+  }
+  .zonas .boton {
+    font-size: 0.78rem;
+    padding: 0.2rem 0.6rem;
+  }
+  .boton:hover {
+    border-color: var(--tinta-3);
+  }
+
+  /* Botón activo y foco */
+  .radio:nth-of-type(1):checked ~ .controles .b-v23,
+  .radio:nth-of-type(2):checked ~ .controles .b-v26,
+  .radio:nth-of-type(3):checked ~ .controles .b-vc,
+  .radio:nth-of-type(4):checked ~ .controles .b-vr,
+  .radio:nth-of-type(5):checked ~ .controles .b-vd {
+    background: var(--tinta);
+    color: var(--papel);
+    border-color: var(--tinta);
+  }
+  .radio:focus-visible ~ .controles {
+    outline: 2px solid var(--acento);
+    outline-offset: 4px;
+    border-radius: var(--radio);
+  }
+
+  /* Leyendas: solo la de la vista activa */
+  .leyenda {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    margin-bottom: 0.5rem;
+    color: var(--tinta);
+  }
+  .leyenda .nota {
+    flex-basis: 100%;
+    color: var(--tinta-3);
+    font-size: 0.78rem;
+  }
+  .escala {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .escala span {
+    width: 1.6rem;
+    height: 0.8rem;
+    border-radius: 2px;
+  }
+  .radio:nth-of-type(1):checked ~ .leyendas .l-ventaja,
+  .radio:nth-of-type(2):checked ~ .leyendas .l-ventaja,
+  .radio:nth-of-type(3):checked ~ .leyendas .l-cambio,
+  .radio:nth-of-type(4):checked ~ .leyendas .l-renta,
+  .radio:nth-of-type(5):checked ~ .leyendas .l-disp {
+    display: flex;
+  }
+  .punto-ley,
+  .linea-ley {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--tinta) 45%, var(--papel));
+  }
+  .linea-ley {
+    width: 1.6rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--der);
+    margin-left: 0.8rem;
+  }
+
+  /* Lienzo */
+  .lienzo {
+    position: relative;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio);
+    background: var(--papel);
+    overflow: hidden;
+  }
+  .lienzo svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .svg-disp {
+    display: none !important;
+  }
+  .radio:nth-of-type(5):checked ~ .lienzo .svg-mapa {
+    display: none;
+  }
+  .radio:nth-of-type(5):checked ~ .lienzo .svg-disp {
+    display: block !important;
+  }
+  .radio:nth-of-type(5):checked ~ .controles .zonas {
+    visibility: hidden;
+  }
+
+  path {
+    fill: var(--sin-dato);
+    stroke: var(--papel);
+    stroke-width: 0.25;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  path:hover,
+  path.activa {
+    stroke: var(--tinta);
+    stroke-width: 1.5;
+  }
+  .zoom {
+    transition: transform 0.35s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .zoom {
+      transition: none;
+    }
+  }
+
+  /* Ventaja derecha-izquierda (2023 y 2026) */
+  .radio:nth-of-type(1):checked ~ .lienzo .a0, .radio:nth-of-type(2):checked ~ .lienzo .b0, .leyenda .a0 { fill: var(--izq); background: var(--izq); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a1, .radio:nth-of-type(2):checked ~ .lienzo .b1, .leyenda .a1 { fill: color-mix(in oklab, var(--izq) 65%, var(--neutro)); background: color-mix(in oklab, var(--izq) 65%, var(--neutro)); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a2, .radio:nth-of-type(2):checked ~ .lienzo .b2, .leyenda .a2 { fill: color-mix(in oklab, var(--izq) 32%, var(--neutro)); background: color-mix(in oklab, var(--izq) 32%, var(--neutro)); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a3, .radio:nth-of-type(2):checked ~ .lienzo .b3, .leyenda .a3 { fill: var(--neutro); background: var(--neutro); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a4, .radio:nth-of-type(2):checked ~ .lienzo .b4, .leyenda .a4 { fill: color-mix(in oklab, var(--der) 32%, var(--neutro)); background: color-mix(in oklab, var(--der) 32%, var(--neutro)); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a5, .radio:nth-of-type(2):checked ~ .lienzo .b5, .leyenda .a5 { fill: color-mix(in oklab, var(--der) 65%, var(--neutro)); background: color-mix(in oklab, var(--der) 65%, var(--neutro)); }
+  .radio:nth-of-type(1):checked ~ .lienzo .a6, .radio:nth-of-type(2):checked ~ .lienzo .b6, .leyenda .a6 { fill: var(--der); background: var(--der); }
+
+  /* Cambio de la derecha */
+  .radio:nth-of-type(3):checked ~ .lienzo .c0, .leyenda .c0 { fill: color-mix(in oklab, var(--izq) 45%, var(--neutro)); background: color-mix(in oklab, var(--izq) 45%, var(--neutro)); }
+  .radio:nth-of-type(3):checked ~ .lienzo .c1, .leyenda .c1 { fill: var(--neutro); background: var(--neutro); }
+  .radio:nth-of-type(3):checked ~ .lienzo .c2, .leyenda .c2 { fill: color-mix(in oklab, var(--der) 25%, var(--neutro)); background: color-mix(in oklab, var(--der) 25%, var(--neutro)); }
+  .radio:nth-of-type(3):checked ~ .lienzo .c3, .leyenda .c3 { fill: color-mix(in oklab, var(--der) 50%, var(--neutro)); background: color-mix(in oklab, var(--der) 50%, var(--neutro)); }
+  .radio:nth-of-type(3):checked ~ .lienzo .c4, .leyenda .c4 { fill: color-mix(in oklab, var(--der) 75%, var(--neutro)); background: color-mix(in oklab, var(--der) 75%, var(--neutro)); }
+  .radio:nth-of-type(3):checked ~ .lienzo .c5, .leyenda .c5 { fill: var(--der); background: var(--der); }
+
+  /* Renta: una sola tinta, de clara a oscura */
+  .radio:nth-of-type(4):checked ~ .lienzo .r1, .leyenda .r1 { fill: color-mix(in oklab, var(--tinta) 10%, var(--papel)); background: color-mix(in oklab, var(--tinta) 10%, var(--papel)); }
+  .radio:nth-of-type(4):checked ~ .lienzo .r2, .leyenda .r2 { fill: color-mix(in oklab, var(--tinta) 28%, var(--papel)); background: color-mix(in oklab, var(--tinta) 28%, var(--papel)); }
+  .radio:nth-of-type(4):checked ~ .lienzo .r3, .leyenda .r3 { fill: color-mix(in oklab, var(--tinta) 46%, var(--papel)); background: color-mix(in oklab, var(--tinta) 46%, var(--papel)); }
+  .radio:nth-of-type(4):checked ~ .lienzo .r4, .leyenda .r4 { fill: color-mix(in oklab, var(--tinta) 66%, var(--papel)); background: color-mix(in oklab, var(--tinta) 66%, var(--papel)); }
+  .radio:nth-of-type(4):checked ~ .lienzo .r5, .leyenda .r5 { fill: color-mix(in oklab, var(--tinta) 88%, var(--papel)); background: color-mix(in oklab, var(--tinta) 88%, var(--papel)); }
+
+  /* Dispersión */
+  .svg-disp .eje {
+    font-size: 13px;
+    fill: var(--tinta-3);
+  }
+  .svg-disp line {
+    stroke: var(--linea);
+    stroke-width: 1;
+  }
+  .svg-disp line.cero {
+    stroke: var(--tinta-3);
+  }
+  .svg-disp .titulo-eje {
+    fill: var(--tinta-2);
+  }
+  .nube circle {
+    fill: color-mix(in oklab, var(--tinta) 45%, var(--papel));
+    fill-opacity: 0.55;
+  }
+  .nube circle:hover,
+  .nube circle.activa {
+    fill: var(--tinta);
+    fill-opacity: 1;
+  }
+  .media polyline {
+    fill: none;
+    stroke: var(--der);
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  .media.m1 polyline {
+    stroke-dasharray: 8 5;
+  }
+  .media circle {
+    fill: var(--der);
+    stroke: var(--papel);
+    stroke-width: 2;
+  }
+  .media text {
+    font-size: 13px;
+    fill: var(--tinta);
+    paint-order: stroke;
+    stroke: var(--papel);
+    stroke-width: 4px;
+  }
+
+  .info {
+    min-height: 3.6em;
+    margin: 0.6rem 0 0;
+    color: var(--tinta);
+    white-space: pre-line;
+  }
+  .pie {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    color: var(--tinta-3);
+  }
+</style>
+
+<style
+  is:inline
+  set:html={
+    /* Encuadres y botón de zona activo: una regla por zona */
+    ZONAS.map(([z], i) => {
+      // Caja de la zona en coordenadas del viewBox
+      const [x, y, w, h] = ZONAS[i][2];
+      const { s, tx, ty } =
+        i === 0 ? { s: 1, tx: 0, ty: 0 } : encuadre([desplX + x * ESCALA, desplY + y * ESCALA, w * ESCALA, h * ESCALA]);
+      const sel = `#${id} .radio[data-zona="${z}"]:checked`;
+      return `${sel} ~ .lienzo .zoom{transform:translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${s.toFixed(4)})}
+${sel} ~ .controles .b-${z}{background:var(--tinta);color:var(--papel);border-color:var(--tinta)}`;
+    }).join('\n')
+  }
+/>
+
+<script>
+  // Recuadro con los datos de la sección señalada (mejora opcional).
+  for (const figura of document.querySelectorAll<HTMLElement>('figure.mapa')) {
+    const info = figura.querySelector<HTMLElement>('.info');
+    if (!info) continue;
+    let activa: Element | null = null;
+    const mostrar = (e: Event) => {
+      const el = (e.target as Element).closest('[data-s]');
+      if (!el || el === activa) return;
+      activa?.classList.remove('activa');
+      el.classList.add('activa');
+      activa = el;
+      // Los puntos de la dispersión toman el texto de su sección en el mapa
+      const titulo = el.querySelector('title') ?? figura.querySelector(`path[data-s="${el.getAttribute('data-s')}"] title`);
+      info.textContent = titulo?.textContent ?? '';
+    };
+    figura.querySelector('.lienzo')?.addEventListener('pointerover', mostrar);
+    figura.querySelector('.lienzo')?.addEventListener('click', mostrar);
+  }
+</script>

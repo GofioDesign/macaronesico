@@ -12,7 +12,9 @@
     "biblioteca:doi": "node scripts/biblioteca/alta-doi.mjs",
     "biblioteca:importar": "node scripts/biblioteca/importar.mjs",
     "migracion:wordpress": "node scripts/migracion/wordpress.mjs",
-    "istac:descargar": "node scripts/istac/descargar.mjs"
+    "istac:descargar": "node scripts/istac/descargar.mjs",
+    "elecciones:descargar": "node scripts/elecciones/descargar.mjs",
+    "elecciones:preparar": "node scripts/elecciones/preparar.mjs"
   },
   "engines": {
     "node": ">=20.3.0"
@@ -29,5 +31,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "sharp": "^0.34.0"
+  },
+  "devDependencies": {
+    "mapshaper": "^0.6.121"
   }
 }

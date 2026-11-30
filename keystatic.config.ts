@@ -101,6 +101,19 @@ const bloques = {
     },
   }),
 
+  MapaSecciones: block({
+    label: 'Mapa de secciones censales',
+    description:
+      'Mapa de Canarias por sección censal: voto por bloques en 2023 y 2026, cambio, renta y dispersión renta-cambio. Datos y contornos de scripts/elecciones/preparar.mjs.',
+    schema: {
+      datos: fields.relationship({ label: 'Conjunto de datos', collection: 'datos', validation: { isRequired: true } }),
+      geometria: fields.text({ label: 'Contornos', description: 'Archivo de src/geo/ sin .json', defaultValue: 'secciones-canarias-2026' }),
+      resumen: fields.relationship({ label: 'Tabla de resumen (RSS)', description: 'Se publica en lugar del mapa en RSS y WordPress', collection: 'datos' }),
+      titulo: fields.text({ label: 'Título' }),
+      pie: fields.text({ label: 'Pie', multiline: true }),
+    },
+  }),
+
   Examen: block({
     label: 'Aprobados y suspensos',
     description:

@@ -7,3 +7,4 @@ dist/
 !.env.example
 .DS_Store
 scripts/istac/crudo/
+scripts/elecciones/crudo/

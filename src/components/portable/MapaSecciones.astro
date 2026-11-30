@@ -1,0 +1,16 @@
+---
+import TablaSimple from './TablaSimple.astro';
+import { SITIO } from '../../lib/sitio';
+const { titulo, resumen, datos } = Astro.props;
+// En RSS y WordPress no hay mapa: se publica la tabla de resumen (o un enlace).
+---
+
+{resumen ? (
+<TablaSimple
+  datos={resumen}
+  titulo={titulo}
+  aviso={`El mapa interactivo por sección censal está en el artículo original de ${SITIO.nombre}.`}
+/>
+) : (
+  <p>El mapa interactivo por sección censal está en el artículo original de {SITIO.nombre}. Datos: <a href={`${SITIO.url}/datos/${datos}/`}>{datos}</a>.</p>
+)}
