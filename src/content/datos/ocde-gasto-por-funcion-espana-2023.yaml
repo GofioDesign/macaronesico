@@ -1,0 +1,24 @@
+titulo: 'Gasto de las administraciones públicas por función en 2023: España y media de la OCDE'
+descripcion: >-
+  Gasto público de España y media de la OCDE en protección social, sanidad,
+  educación, vivienda y protección medioambiental, en porcentaje del PIB.
+fuente: OCDE, Government at a Glance 2025 (gasto por función, COFOG)
+url: https://www.oecd.org/en/publications/government-at-a-glance-2025_0efd0bcd-en/full-report/government-expenditure-by-function-cofog_d2b167d4.html
+fecha: 2026-11-30
+licencia: Datos de la OCDE; elaboración de macaronesico (CC BY 4.0)
+notas: >-
+  Conjunto DSD_GOV_COFOG@DF_GOV_COFOG_2025, gasto total de las administraciones
+  públicas (S13) por división COFOG, en % del PIB, 2023. Media OCDE ponderada
+  (agregado «OECD» de la publicación). Redondeado a un decimal.
+csv: |
+  Función,España,Media OCDE
+  Protección social,18.5,13.4
+  Sanidad,6.6,8.4
+  Educación,4.2,4.9
+  Servicios públicos generales,5.7,6.0
+  Asuntos económicos,5.0,4.6
+  Orden público y seguridad,1.8,1.7
+  Ocio y cultura,1.3,0.7
+  Defensa,0.9,2.2
+  Protección medioambiental,1.0,0.5
+  Vivienda y servicios comunitarios,0.5,0.8
